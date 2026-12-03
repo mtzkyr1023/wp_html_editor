@@ -348,6 +348,157 @@ New-NetFirewallRule -DisplayName "WP HTML Editor (8080)" -Direction Inbound -Pro
 IP アドレスが DHCP で変わると、社内の人がアクセスできなくなります。
 ルーターで固定 IP（DHCP 予約）を設定するか、情報システム担当に相談してください。
 
+## Ubuntu に構築する
+
+Windows の代わりに Ubuntu のサーバーで動かす手順です。コンテナの中身は同じなので、`compose.yaml` などはそのまま使えます。
+以下の `/opt/wp-html-editor` は置き場所の例です。
+
+### 1. Docker を入れる（初回だけ）
+
+Docker 公式の手順（Docker Engine + Compose）で入れます。Ubuntu 標準の `docker.io` パッケージには `docker compose` が付かないことがあるため、こちらを使います。
+
+```bash
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl git
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
+
+PC の起動時に Docker（とこのツール）が自動で立ち上がるようにし、`sudo` なしで `docker` を使えるようにします。
+
+```bash
+sudo systemctl enable --now docker
+sudo usermod -aG docker $USER
+```
+
+`usermod` のあとは、一度ログアウトしてログインし直します。確認: `docker compose version`
+
+### 2. ツールを置く
+
+```bash
+sudo mkdir -p /opt/wp-html-editor && sudo chown $USER: /opt/wp-html-editor
+git clone https://github.com/mtzkyr1023/wp_html_editor.git /opt/wp-html-editor
+cd /opt/wp-html-editor
+```
+
+リポジトリは非公開なので、GitHub のユーザー名と**アクセストークン**（パスワードの代わり）を聞かれます。
+トークンは GitHub の「Settings → Developer settings → Personal access tokens」で、このリポジトリの読み取りだけを許可して作ります。
+
+### 3. バックアップ先を決める（`.env`）
+
+```bash
+cp .env.example .env
+nano .env
+```
+
+`BACKUP_DIR=` をバックアップ先に書き換えます。ツールとは**別のディスク**がおすすめです（例: `BACKUP_DIR=/mnt/backup/wp-html-editor`）。
+フォルダは先に作っておきます: `sudo mkdir -p /mnt/backup/wp-html-editor`
+
+### 4. 今のサーバーから記事と配布ファイルを移す
+
+記事（`data`）とデスクトップ版の配布ファイル（`releases/desktop`）はリポジトリに入っていないので、今のサーバーからコピーします。
+
+1. **今のサーバー（Windows）でツールを止めます**（移している間に記事が保存されて、食い違わないように）
+
+   ```powershell
+   docker compose down
+   ```
+
+2. Windows の PowerShell からコピーします（`user` と `192.168.11.50` は Ubuntu のユーザー名と IP に置き換え）
+
+   ```powershell
+   scp -r E:\workspace\html_editor\data user@192.168.11.50:/opt/wp-html-editor/
+   scp -r E:\workspace\html_editor\releases user@192.168.11.50:/opt/wp-html-editor/
+   ```
+
+   これまでのバックアップ（`F:\wp-html-editor-backup` の `articles-*.tar.gz`）も、必要なら `BACKUP_DIR` にコピーします。
+
+### 5. 起動して確認する
+
+```bash
+docker compose up -d
+docker compose ps
+curl http://localhost:8080/api/health
+```
+
+`{"ok":true}` が返れば動いています。ほかの PC のブラウザで `http://（UbuntuのIP）:8080/` を開き、記事一覧に記事が出ることを確認します。
+
+### 6. 社内だけからアクセスできるようにする（重要）
+
+記事の保存・一覧の API には**ログインがありません**。ポート 8080 に届く人は誰でも記事を読んだり消したりできます。
+しかも Docker が開けたポートは、**Ubuntu のファイアウォール（ufw）の設定に関係なく外から届きます**（ufw で塞いでも効きません）。
+
+サーバーがインターネットや社外のネットワークからも届く場所にある場合は、`compose.yaml` の `ports` を、
+社内 LAN 側の IP アドレスだけで待ち受けるように書き換えます（例: Ubuntu の社内 IP が `192.168.11.50` の場合）。
+
+```yaml
+    ports:
+      - "192.168.11.50:8080:80"
+```
+
+書き換えたら `docker compose up -d` で反映します。
+
+### 7. IP アドレスについて（デスクトップ版への影響）
+
+デスクトップ版は、**自動更新の確認先と社内サーバーの初期値が `http://192.168.11.27:8080` に固定**されています
+（`desktop/package.json` の `publish.url`、`desktop/config.js` の `DEFAULT_SERVER`）。
+
+- **いちばん簡単なのは、Ubuntu のサーバーに今と同じ `192.168.11.27` を割り当てる**ことです（今のサーバーは先に止めるか IP を変える）。
+  固定 IP はルーターの DHCP 予約か、Ubuntu の netplan（`/etc/netplan/*.yaml`）で設定します。
+- IP が変わる場合は、**切り替える前に**:
+  1. `desktop/package.json` の `publish.url` と `desktop/config.js` の `DEFAULT_SERVER` を新しいアドレスにし、新しい版を作る
+  2. その版を**今のサーバー**から配布し、全員のデスクトップ版が更新されるのを待つ
+  3. そのあとで新しいサーバーに切り替える
+
+  これをしないと、配布済みのデスクトップ版が更新を受け取れなくなります（新しいインストーラーを入れ直せば直ります）。
+- Web 版は URL が変わると、各自のブラウザに残っている **WP連携の設定・名前・書きかけの下書き**が引き継がれません。
+  切り替え前に「サーバーに保存」してもらい、新しい URL で WP連携をもう一度設定してもらいます。
+
+### Ubuntu での運用
+
+| 操作 | コマンド（`/opt/wp-html-editor` で実行） |
+|---|---|
+| 起動 / 停止 / 状態 / ログ | `docker compose up -d` / `docker compose down` / `docker compose ps` / `docker compose logs -f` |
+| ツールを最新にする | `git pull` のあと `docker compose restart` |
+| 今すぐバックアップ | `docker compose exec backup sh /scripts/backup.sh now` |
+
+- **`index.html` を更新したら `docker compose restart web` が必要です。** Linux では、`git pull` や `scp` でファイルを置き換えると、
+  コンテナは古いファイルを見続けます（Windows のときのように「書き換えたらすぐ反映」にはなりません）。
+- 記事（`data`）やバックアップのファイルは、コンテナが作るため持ち主が root になります。手で触るときは `sudo` を付けます。
+- 復元のしかた（Windows の手順の Ubuntu 版）:
+
+  ```bash
+  docker compose stop api
+  sudo tar -xzf /mnt/backup/wp-html-editor/articles-20261104-030000.tar.gz -C data
+  docker compose start api
+  ```
+
+- サイトの装飾の CSS を作り直すとき（Ubuntu に Node.js を入れていなくても、Docker で実行できます）:
+
+  ```bash
+  docker run --rm -v "$PWD":/w -w /w node:22-alpine node scripts/extract-site-deco.js
+  docker compose restart web
+  ```
+
+### デスクトップ版の新しい版を配布するとき
+
+デスクトップ版のインストーラーは、これまでどおり **Windows で作ります**（`npm run dist`）。
+できたファイル（`releases/desktop` の中）を Ubuntu のサーバーにコピーします。
+
+```powershell
+cd E:\workspace\html_editor\releases\desktop
+scp WP-Editor-Setup-1.0.25.exe WP-Editor-Setup-1.0.25.exe.blockmap WP-Editor-Setup.exe user@192.168.11.27:/opt/wp-html-editor/releases/desktop/
+scp latest.yml user@192.168.11.27:/opt/wp-html-editor/releases/desktop/
+```
+
+（`1.0.25` は作った版の番号に置き換えます。古い版のインストーラーはサーバーに残るので、ときどき消してください）
+
+**`latest.yml` は最後に**コピーします（先に置くと、インストーラーがまだない状態で更新の通知が出てしまうため）。再起動は不要です。
+
 ## 知っておくこと
 
 - **下書きは各自のブラウザに保存されます。** サーバーには保存されないので、他の人の下書きは見えません。
