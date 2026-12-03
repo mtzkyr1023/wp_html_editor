@@ -1,3 +1,23 @@
+# ===== このツール用 =====
+# 記事のデータ・バックアップ (社内の記事なのでリポジトリに入れない)
+/data/
+/backups/
+
+# PC ごとの設定 (バックアップ先など)。見本は .env.example
+.env
+
+# デスクトップ版のビルド結果・配布ファイル・部品 (大きいので入れない。npm install / npm run dist で作り直せる)
+/desktop/node_modules/
+/desktop/dist/
+/releases/
+
+# その他
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+
+# ===== GitHub の Node.js 用テンプレート (リポジトリ作成時のもの) =====
 # Logs
 logs
 *.log

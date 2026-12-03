@@ -1,0 +1,43 @@
+# 社内向け WP記事 HTMLエディター
+# 起動:   docker compose up -d
+# 停止:   docker compose down
+# index.html を編集すると、再起動なしでそのまま反映されます。
+services:
+  web:
+    image: nginx:1.27-alpine
+    container_name: wp-html-editor
+    ports:
+      - "8080:80"   # 左側がPCのポート番号。変える場合はここを編集
+    volumes:
+      - ./index.html:/usr/share/nginx/html/index.html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./releases/desktop:/usr/share/nginx/desktop:ro   # デスクトップ版の配布
+    depends_on: [api]
+    restart: unless-stopped   # Docker Desktop 起動時に自動で立ち上がる
+
+  # 記事アーカイブ (保存・一覧) のAPI。記事は ./data フォルダに保存される
+  api:
+    image: node:22-alpine
+    container_name: wp-html-editor-api
+    command: ["node", "/app/server.js"]
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - ./api:/app:ro
+      - ./data:/data
+    restart: unless-stopped
+
+  # data フォルダの自動バックアップ。保存先は .env の BACKUP_DIR で指定する
+  backup:
+    image: alpine:3.20
+    container_name: wp-html-editor-backup
+    command: ["sh", "/scripts/backup.sh"]
+    environment:
+      TZ: JST-9               # 日本時間でファイル名を付ける
+      INTERVAL_HOURS: "24"    # 何時間ごとにバックアップするか
+      KEEP_DAYS: "30"         # 何日分残すか
+    volumes:
+      - ./data:/data:ro
+      - ./backup.sh:/scripts/backup.sh:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    restart: unless-stopped

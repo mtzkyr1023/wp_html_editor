@@ -1,0 +1,64 @@
+{
+  "name": "wp-html-editor-desktop",
+  "productName": "WP記事エディター",
+  "version": "1.0.24",
+  "description": "WordPress 記事作成補助ツール (デスクトップ版)",
+  "main": "main.js",
+  "private": true,
+  "author": "社内",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --publish never && node scripts/release.js"
+  },
+  "dependencies": {
+    "codemirror": "5.65.16",
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.2.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "local.internal.wp-html-editor",
+    "productName": "WP記事エディター",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "localserver.js",
+      "config.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../index.html",
+        "to": "app/index.html"
+      },
+      {
+        "from": "../api/server.js",
+        "to": "app/api/server.js"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "WP-Editor-Setup-${version}.${ext}",
+      "shortcutName": "WP記事エディター",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "http://192.168.11.27:8080/desktop/"
+      }
+    ]
+  }
+}

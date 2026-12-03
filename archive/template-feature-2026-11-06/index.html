@@ -1,0 +1,2908 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WP記事 HTMLエディター</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closetag.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/xml-fold.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchtags.min.js"></script>
+<style>
+  :root {
+    --bg: #f3f4f6; --panel: #fff; --border: #d1d5db; --text: #1f2937;
+    --muted: #6b7280; --accent: #2271b1; --accent-hover: #135e96;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "Segoe UI", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
+    background: var(--bg); color: var(--text); font-size: 14px;
+    display: flex; flex-direction: column;
+  }
+  header {
+    background: #1d2327; color: #fff; padding: 8px 12px;
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; font-weight: 600; }
+  .group { display: flex; gap: 4px; align-items: center; }
+  .sep { width: 1px; height: 22px; background: #50575e; }
+  button, select {
+    font: inherit; font-size: 13px; border: 1px solid #50575e; background: #2c3338;
+    color: #f0f0f1; border-radius: 4px; padding: 4px 10px; cursor: pointer;
+  }
+  button:hover { background: #3c434a; }
+  button.primary { background: var(--accent); border-color: var(--accent); }
+  button.primary:hover { background: var(--accent-hover); }
+  button.active { background: #f0f0f1; color: #1d2327; }
+  .titlebar {
+    background: var(--panel); border-bottom: 1px solid var(--border); padding: 6px 12px;
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  }
+  .titlebar input {
+    flex: 1 1 280px; min-width: 0; font: inherit; font-size: 15px; font-weight: 600;
+    padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px;
+  }
+  .titlebar input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .titlebar select, .titlebar button { background: #fff; color: var(--text); border-color: var(--border); }
+  .titlebar button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .titlebar button.primary:hover { background: var(--accent-hover); }
+  .titlebar button:disabled { opacity: .6; cursor: wait; }
+  .thumb-btn { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 2px; height: 32px; }
+  .thumb-btn img { height: 26px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 3px; display: block; }
+  .thumb-btn img[hidden] { display: none; }
+  .thumb-btn.unset { color: var(--muted); border-style: dashed; padding-left: 8px; }
+  .thumb-btn.local { border-color: #f0c33c; background: #fcf9e8; }
+  .server-state { font-size: 12px; white-space: nowrap; }
+  .server-state.ok { color: #00a32a; } .server-state.warn { color: #b26200; }
+  .snippets {
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    padding: 6px 12px; display: flex; gap: 4px; flex-wrap: wrap; align-items: center;
+  }
+  .snippets span { color: var(--muted); font-size: 12px; margin-right: 4px; }
+  .snippets button { background: #f6f7f7; color: var(--text); border-color: var(--border); }
+  .snippets button:hover { background: #e5e7eb; }
+  .snippets.deco { padding-top: 0; }
+  .snippets.deco button { background: #fff8e1; border-color: #e6d9a8; }
+  .snippets.deco button:hover { background: #ffecb3; }
+  main { flex: 1; display: flex; min-height: 0; }
+  .pane { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .pane + .pane { border-left: 1px solid var(--border); }
+  .pane-head {
+    padding: 4px 10px; font-size: 12px; color: var(--muted); background: #e9ebee;
+    border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px;
+  }
+  .pane-head .right { margin-left: auto; display: flex; gap: 4px; align-items: center; }
+  .pane-head button, .pane-head select {
+    background: #fff; color: var(--text); border-color: var(--border); padding: 2px 8px; font-size: 12px;
+  }
+  .pane-head button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  #editorWrap { flex: 1; min-height: 0; position: relative; }
+  .CodeMirror, #fallback {
+    position: absolute; inset: 0; height: 100%; width: 100%;
+    font-family: Consolas, "BIZ UDGothic", monospace; font-size: 14px;
+  }
+  #fallback { border: 0; padding: 8px; resize: none; outline: none; }
+  #previewWrap { flex: 1; overflow: auto; background: #dcdcde; display: flex; justify-content: center; }
+  #preview { border: 0; background: #fff; width: 100%; height: 100%; transition: width .2s; }
+  #preview.framed { box-shadow: 0 0 0 1px var(--border), 0 4px 16px rgba(0,0,0,.12); }
+  footer {
+    background: var(--panel); border-top: 1px solid var(--border); padding: 3px 12px;
+    font-size: 12px; color: var(--muted); display: flex; gap: 16px;
+  }
+  footer .warn { color: #b32d2e; }
+  body.mode-editor #previewPane, body.mode-preview #editorPane { display: none; }
+  body.mode-preview #previewPane { border-left: 0; }
+  body.mode-visual #editorPane { display: none; }
+  body.mode-visual #previewPane { border-left: 0; }
+  body.mode-visual #previewTitle { color: var(--accent); font-weight: 600; }
+  dialog {
+    border: 0; border-radius: 8px; padding: 20px 24px; width: min(560px, calc(100vw - 32px));
+    box-shadow: 0 10px 40px rgba(0,0,0,.3); color: var(--text);
+  }
+  dialog::backdrop { background: rgba(0,0,0,.4); }
+  dialog h2 { font-size: 17px; margin: 0 0 14px; }
+  dialog label { display: block; font-size: 13px; font-weight: 600; margin: 0 0 12px; }
+  dialog label.check { display: flex; align-items: center; gap: 6px; font-weight: normal; }
+  dialog label.check[hidden] { display: none; }
+  dialog .hint { font-size: 12px; color: var(--muted); margin: -6px 0 14px; line-height: 1.6; }
+  dialog .status { font-size: 13px; margin: 0; min-height: 1.2em; white-space: pre-line; }
+  dialog .status.ok { color: #00a32a; } dialog .status.err { color: #b32d2e; }
+  dialog button:disabled { opacity: .6; cursor: wait; }
+  footer { align-items: center; }
+  footer button {
+    background: #fff; color: var(--accent); border-color: var(--accent); padding: 0 8px; font-size: 12px;
+  }
+  footer button:hover { background: #f3f8fc; }
+  footer button[hidden] { display: none; }
+  dialog input:not([type=file]):not([type=checkbox]), dialog select, dialog textarea {
+    display: block; width: 100%; margin-top: 4px; font: inherit; font-weight: normal;
+    padding: 6px 8px; border: 1px solid var(--border); border-radius: 4px; background: #fff; color: var(--text);
+  }
+  dialog textarea { font-family: Consolas, "BIZ UDGothic", monospace; font-size: 13px; resize: vertical; tab-size: 2; }
+  dialog .row { display: flex; gap: 12px; } dialog .row label { flex: 1; }
+  dialog .or { text-align: center; color: var(--muted); font-size: 12px; margin: -4px 0 8px; }
+  dialog .drop {
+    border: 2px dashed var(--border); border-radius: 6px; padding: 14px; text-align: center;
+    font-weight: normal; color: var(--muted); cursor: pointer;
+  }
+  dialog .drop:hover, dialog .drop.over { border-color: var(--accent); color: var(--accent); background: #f3f8fc; }
+  dialog .note { background: #fcf9e8; border: 1px solid #f0c33c; border-radius: 4px; padding: 8px 10px; font-size: 12px; margin: 0 0 12px; }
+  #imgPreview { display: block; max-width: 100%; max-height: 180px; margin: 0 auto 12px; border: 1px solid var(--border); }
+  #imgPreview[hidden] { display: none; }
+  dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  dialog .actions button { background: #fff; color: var(--text); border-color: var(--border); padding: 6px 16px; }
+  dialog .actions button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  dialog button { background: #fff; color: var(--text); border-color: var(--border); }
+  dialog button:hover { background: #f6f7f7; }
+  dialog button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  dialog button.danger { color: #b32d2e; border-color: #e6b8b8; }
+  dialog button:disabled { cursor: default; }
+  dialog .tabs { display: flex; gap: 0; margin: 0 0 14px; border-bottom: 1px solid var(--border); }
+  dialog .tabs button {
+    border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none;
+    padding: 6px 16px; font-weight: 600; color: var(--muted);
+  }
+  dialog .tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
+  dialog section[hidden] { display: none; }
+  .v-thumb { display: block; max-width: 100%; max-height: 200px; margin: 0 auto 12px; border-radius: 4px; background: #000; }
+  .v-thumb[hidden] { display: none; }
+  dialog .row.checks { flex-wrap: wrap; gap: 4px 16px; margin-bottom: 8px; }
+  dialog .row.checks label { flex: 0 0 auto; margin: 0; }
+  dialog .drop.disabled { opacity: .5; cursor: not-allowed; }
+  .tpl-box { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 12px; }
+  .tpl-box > strong { display: block; margin-bottom: 8px; }
+  .tpl-box label { margin-bottom: 8px; }
+  .dl-link { color: #9ec2e6; font-size: 12px; text-decoration: none; margin-right: 4px; }
+  .dl-link:hover { color: #fff; text-decoration: underline; }
+  .dl-link[hidden] { display: none; }
+  #btnStorage[hidden] { display: none; }
+  .st-sub { margin: -4px 0 14px 24px; padding-left: 10px; border-left: 2px solid var(--border); }
+  .st-sub code { background: #f6f7f7; padding: 1px 4px; border-radius: 3px; word-break: break-all; font-size: 12px; }
+  .st-actions { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+  .st-actions button { font-size: 12px; padding: 3px 10px; }
+  dialog a.btn {
+    display: inline-block; font-size: 13px; padding: 6px 16px; border-radius: 4px; text-decoration: none;
+    border: 1px solid var(--border); color: var(--text); background: #fff;
+  }
+  dialog a.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .badge.wp { background: #e5f0fa; color: #135e96; display: inline-block; margin-top: 3px; }
+  .th-stage {
+    aspect-ratio: 1.91 / 1; background: #f0f0f1; border-radius: 6px; overflow: hidden; margin-bottom: 6px;
+    display: flex; align-items: center; justify-content: center; color: var(--muted);
+  }
+  .th-stage img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .th-stage img[hidden], .th-stage span[hidden] { display: none; }
+  dialog .status.warn { color: #b26200; }
+  .th-grid { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 12px; }
+  .th-grid button { padding: 0; width: 88px; height: 50px; overflow: hidden; border: 2px solid var(--border); }
+  .th-grid button.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+  .th-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #thFromArticle[hidden] { display: none; }
+  dialog .note.info { background: #f0f6fc; border-color: #9ec2e6; line-height: 1.7; }
+  dialog .note code { background: #fff; border: 1px solid #ccd; border-radius: 3px; padding: 0 4px; word-break: break-all; }
+  .th-wp-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+  .th-wp-actions button { font-size: 12px; padding: 2px 10px; }
+  .th-wp-actions a[hidden] { display: none; }
+  #listTable .th { width: 76px; padding-right: 0; }
+  #listTable .th img, #listTable .no-thumb {
+    display: block; width: 64px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 3px; background: #f0f0f1;
+  }
+  .lp-info { display: flex; gap: 10px; align-items: flex-start; }
+  #lpThumb { width: 120px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; flex: none; }
+  #lpThumb[hidden] { display: none; }
+  dialog.wide { width: min(1200px, calc(100vw - 32px)); height: min(820px, calc(100vh - 32px)); padding: 0; }
+  dialog.wide[open] { display: flex; flex-direction: column; }
+  .list-head {
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  .list-head h2 { margin: 0; }
+  .list-head #listQuery { flex: 1 1 220px; width: auto; margin: 0; }
+  .list-head #listStatus { width: auto; margin: 0; }
+  .list-head #listClose { margin-left: auto; }
+  dialog .sub { font-size: 12px; color: var(--muted); font-weight: normal; }
+  .list-body { flex: 1; display: flex; min-height: 0; }
+  .list-table-wrap { flex: 1 1 55%; overflow: auto; border-right: 1px solid var(--border); }
+  #listTable { width: 100%; border-collapse: collapse; font-size: 13px; }
+  #listTable th {
+    position: sticky; top: 0; background: #f6f7f7; text-align: left; font-weight: 600;
+    padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap;
+  }
+  #listTable td { padding: 8px 10px; border-bottom: 1px solid #eee; vertical-align: top; }
+  #listTable td.t { font-weight: 600; word-break: break-all; }
+  #listTable tbody tr { cursor: pointer; }
+  #listTable tbody tr:hover { background: #f6f9fc; }
+  #listTable tbody tr.selected { background: #e5f0fa; }
+  #listTable .num { text-align: right; } #listTable .nowrap { white-space: nowrap; }
+  .editing { margin-left: 6px; font-size: 11px; color: #fff; background: var(--accent); border-radius: 3px; padding: 1px 5px; font-weight: normal; }
+  .badge { font-size: 11px; border-radius: 10px; padding: 2px 8px; white-space: nowrap; }
+  .badge.draft { background: #f0f0f1; color: #50575e; }
+  .badge.review { background: #fcf0d6; color: #8a5a00; }
+  .badge.published { background: #e3f4e6; color: #00700f; }
+  .list-msg { text-align: center; color: var(--muted); padding: 40px 16px; }
+  .list-msg.err { color: #b32d2e; }
+  .list-preview { flex: 1 1 45%; display: flex; flex-direction: column; min-width: 0; background: #f6f7f7; }
+  .lp-head { padding: 10px 14px; border-bottom: 1px solid var(--border); background: #fff; }
+  .lp-info { margin-bottom: 8px; } .lp-info strong { word-break: break-all; }
+  .lp-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .lp-actions button { padding: 5px 12px; }
+  #lpFrame { flex: 1; border: 0; background: #fff; }
+  @media (max-width: 800px) {
+    .list-body { flex-direction: column; }
+    .list-table-wrap { border-right: 0; border-bottom: 1px solid var(--border); flex-basis: 45%; }
+  }
+  .cm-datauri {
+    background: #fcf9e8; border: 1px solid #f0c33c; border-radius: 3px; padding: 0 4px;
+    color: #8a6d00; font-size: 12px; cursor: default;
+  }
+  #toast {
+    position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%);
+    background: #1d2327; color: #fff; padding: 8px 16px; border-radius: 4px;
+    opacity: 0; transition: opacity .2s; pointer-events: none;
+  }
+  #toast.show { opacity: 1; }
+  @media (max-width: 800px) {
+    main { flex-direction: column; }
+    .pane + .pane { border-left: 0; border-top: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body class="mode-split">
+<header>
+  <h1>WP記事 HTMLエディター</h1>
+  <a id="dlDesktop" class="dl-link" href="/desktop/WP-Editor-Setup.exe" title="Windows 用のデスクトップ版をダウンロード (オフラインでも使えます)">⬇ デスクトップ版</a>
+  <div class="group">
+    <button id="btnNew" title="新しい記事 (内容をクリア)">新規</button>
+    <button id="btnNewTpl" title="WordPress のテンプレート記事 (NewTechTemplate など) の構成で新しい記事を始める">テンプレから新規</button>
+    <button id="btnOpen" title="PCのHTMLファイルを開く (Ctrl+O)">ファイルを開く</button>
+    <button id="btnSave" title="PCにHTMLファイルとして書き出す">ファイルに保存</button>
+    <input type="file" id="fileInput" accept=".html,.htm,.txt" hidden>
+  </div>
+  <div class="sep"></div>
+  <div class="group">
+    <button id="btnCopy" class="primary" title="HTMLをクリップボードにコピー">HTMLをコピー</button>
+    <button id="btnCopyBlock" title="WordPressの「カスタムHTML」ブロックとして貼り付けられる形でコピー">カスタムHTMLブロックでコピー</button>
+    <button id="btnCopyEl" title="&lt;style&gt; を記事の中だけに効くようにし、&lt;div class=&quot;my-custom-style&quot;&gt; で囲んでコピー (Elementor のテキストエディターの「テキスト」に貼り付け)">Elementor用にコピー</button>
+    <button id="btnSendWp" class="primary">WPに下書き送信</button>
+  </div>
+  <div class="sep"></div>
+  <button id="btnWp" title="WordPressとの接続設定">WP連携</button>
+  <div class="sep"></div>
+  <div class="group" id="modeGroup">
+    <button data-mode="visual" title="HTMLを触らずに、見たまま編集する">ビジュアル編集</button>
+    <button data-mode="editor">エディター</button>
+    <button data-mode="split" class="active">分割</button>
+    <button data-mode="preview">プレビュー</button>
+  </div>
+</header>
+
+<div class="titlebar">
+  <input id="articleTitle" placeholder="記事タイトル (記事一覧に表示されます)" aria-label="記事タイトル">
+  <button id="btnThumb" class="thumb-btn unset" title="サムネイル (アイキャッチ画像) の設定">
+    <img id="thumbMini" alt="" hidden><span id="thumbLabel">サムネイル未設定</span>
+  </button>
+  <select id="articleStatus" aria-label="状態" title="記事の状態">
+    <option value="draft">下書き</option>
+    <option value="review">確認待ち</option>
+    <option value="published">公開済み</option>
+  </select>
+  <span id="serverState" class="server-state"></span>
+  <button id="btnServerSave" class="primary" title="社内サーバーに保存 (Ctrl+S)">サーバーに保存</button>
+  <button id="btnList" title="保存された記事の一覧">記事一覧</button>
+  <button id="btnStorage" hidden>保存先</button>
+</div>
+
+<div class="snippets" id="snippets">
+  <span>挿入:</span>
+  <button data-snip="h2">見出しH2</button>
+  <button data-snip="h3">見出しH3</button>
+  <button data-snip="h4">見出しH4</button>
+  <button data-snip="p">段落</button>
+  <button data-snip="strong">太字</button>
+  <button data-snip="a">リンク</button>
+  <button data-snip="img" title="URL・PCの画像から挿入 (ビジュアル編集では貼り付け・ドラッグも可)">画像</button>
+  <button data-snip="video" title="YouTube の動画、または動画ファイルを挿入">動画</button>
+  <button data-snip="ul">箇条書き</button>
+  <button data-snip="ol">番号リスト</button>
+  <button data-snip="table">表</button>
+  <button data-snip="blockquote">引用</button>
+  <button data-snip="code" title="文中の短いコード (選択した文字を囲みます)">コード(文中)</button>
+  <button data-snip="codeblock" title="複数行のコードを貼り付けて挿入">コードブロック</button>
+  <button data-snip="hr">区切り線</button>
+  <button data-snip="more" title="WordPressの「続きを読む」区切り">続きを読む</button>
+</div>
+<div class="snippets deco">
+  <span>装飾:</span>
+  <button data-snip="boxPoint">ポイントボックス</button>
+  <button data-snip="boxWarn">注意ボックス</button>
+  <button data-snip="boxMemo">メモボックス</button>
+  <button data-snip="marker">黄色マーカー</button>
+  <button data-snip="redBold">赤太字</button>
+  <button data-snip="button">ボタン</button>
+  <button data-snip="bubble">吹き出し</button>
+  <button data-snip="check">チェックリスト</button>
+  <button data-snip="qa">Q&amp;A</button>
+  <button data-snip="note">注釈</button>
+</div>
+
+<main>
+  <section class="pane" id="editorPane">
+    <div class="pane-head">
+      HTML
+      <div class="right"><span id="fileName">未保存の記事</span></div>
+    </div>
+    <div id="editorWrap"><textarea id="fallback" spellcheck="false"></textarea></div>
+  </section>
+  <section class="pane" id="previewPane">
+    <div class="pane-head">
+      <span id="previewTitle">プレビュー</span>
+      <div class="right">
+        <label><input type="checkbox" id="chkStyle" checked> 記事風スタイル</label>
+        <button data-width="100%" class="active">PC</button>
+        <button data-width="768px">タブレット</button>
+        <button data-width="375px">スマホ</button>
+      </div>
+    </div>
+    <div id="previewWrap"><iframe id="preview" sandbox="allow-same-origin" title="プレビュー"></iframe></div>
+  </section>
+</main>
+
+<footer>
+  <span id="statChars">本文 0 文字</span>
+  <span id="statHeads">見出し 0</span>
+  <span id="statImgs">画像 0</span>
+  <span id="statVideos">動画 0</span>
+  <span id="statWarn" class="warn"></span>
+  <button id="btnUploadAll" hidden>WordPressにまとめてアップロード</button>
+  <span id="statSaved" style="margin-left:auto"></span>
+</footer>
+<dialog id="imgDialog">
+  <h2 id="imgTitle">画像を挿入</h2>
+  <label>画像のURL
+    <input id="imgUrl" type="url" placeholder="https://〇〇/wp-content/uploads/…/image.jpg">
+  </label>
+  <div class="or">または</div>
+  <label class="drop" id="imgDrop">
+    PCの画像を選ぶ（ここにドラッグ・Ctrl+V で貼り付けも可）
+    <input type="file" id="imgFile" accept="image/*" hidden>
+  </label>
+  <label class="check" id="imgUploadRow" hidden>
+    <input type="checkbox" id="imgUpload" checked> 挿入するときにWordPressのメディアへアップロードする
+  </label>
+  <p class="note" id="imgLocalNote" hidden>
+    ⚠ PCの画像は<strong>仮置き</strong>です。WordPressのメディアにアップロードしたら、
+    ビジュアル編集で画像をダブルクリックし、URLを差し替えてください。
+  </p>
+  <img id="imgPreview" alt="" hidden>
+  <label>画像の説明 (alt)<input id="imgAlt" placeholder="例: 管理画面の設定ボタンの位置"></label>
+  <label>キャプション (任意)<input id="imgCaption"></label>
+  <div class="row">
+    <label>幅
+      <select id="imgWidth">
+        <option value="">元のサイズ</option><option value="100%">100%</option>
+        <option value="75%">75%</option><option value="50%">50%</option><option value="300px">300px</option>
+      </select>
+    </label>
+    <label>配置
+      <select id="imgAlign">
+        <option value="center">中央</option><option value="left">左</option><option value="right">右</option>
+      </select>
+    </label>
+  </div>
+  <label>リンク先 (任意・クリックで開くURL)<input id="imgLink" type="url"></label>
+  <div class="actions">
+    <button type="button" id="imgCancel">キャンセル</button>
+    <button type="button" id="imgOk" class="primary">挿入</button>
+  </div>
+</dialog>
+
+<dialog id="listDialog" class="wide">
+  <div class="list-head">
+    <h2>記事一覧 <span id="listStoreName" class="sub"></span></h2>
+    <span id="listCount" class="sub"></span>
+    <input id="listQuery" type="search" placeholder="タイトル・本文・名前で検索">
+    <select id="listStatus" aria-label="状態で絞り込み">
+      <option value="">すべての状態</option>
+      <option value="draft">下書き</option>
+      <option value="review">確認待ち</option>
+      <option value="published">公開済み</option>
+    </select>
+    <span class="sub">あなたの名前: <strong id="listAuthor"></strong> <a href="#" id="listAuthorChange">変更</a></span>
+    <button type="button" id="listClose">閉じる</button>
+  </div>
+  <div class="list-body">
+    <div class="list-table-wrap">
+      <table id="listTable">
+        <thead><tr><th class="th"></th><th>タイトル</th><th>状態</th><th>作成者</th><th>最終更新</th><th class="num">文字数</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="listEmpty" class="list-msg" hidden>記事がありません</p>
+      <p id="listError" class="list-msg err" hidden></p>
+    </div>
+    <div class="list-preview">
+      <div class="lp-head">
+        <div class="lp-info">
+          <img id="lpThumb" alt="サムネイル" hidden>
+          <div><strong id="lpTitle"></strong><div id="lpMeta" class="sub"></div></div>
+        </div>
+        <div class="lp-actions">
+          <button type="button" id="lpOpen" class="primary" disabled>エディターで開く</button>
+          <button type="button" id="lpDup" disabled>複製して開く</button>
+          <button type="button" id="lpDelete" class="danger" disabled>削除</button>
+        </div>
+      </div>
+      <iframe id="lpFrame" sandbox="allow-same-origin" title="記事のプレビュー"></iframe>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="wpDialog">
+  <h2>WordPress連携</h2>
+  <p class="hint">
+    画像をWordPressのメディアへ直接アップロードするための設定です。<br>
+    パスワード欄には、ログイン用のパスワードではなく<strong>アプリケーションパスワード</strong>を入れてください。
+    (WordPress管理画面 →「ユーザー」→「プロフィール」の下の方で発行できます)
+  </p>
+  <label>サイトのURL<input id="wpUrl" type="url" placeholder="https://example.com"></label>
+  <label>ユーザー名<input id="wpUser" autocomplete="username"></label>
+  <label>アプリケーションパスワード
+    <input id="wpPass" type="password" autocomplete="current-password" placeholder="xxxx xxxx xxxx xxxx xxxx xxxx">
+  </label>
+  <label class="check"><input type="checkbox" id="wpRemember" checked> <span id="wpRememberLabel">このブラウザに保存する（共用のPCではオフにしてください）</span></label>
+  <p id="wpStatus" class="status"></p>
+  <div class="tpl-box">
+    <strong>テンプレート記事</strong>
+    <label>タイトルがこの名前で始まる投稿を使う (版番号がいちばん大きいもの)
+      <input id="tplPrefix" placeholder="NewTechTemplate">
+    </label>
+    <label class="check"><input type="checkbox" id="tplFrameChk" checked> 本文をテンプレートの枠 (先頭のタイトル帯など・末尾の参考・著者・目次・広告など) に入れて送る</label>
+    <label class="check"><input type="checkbox" id="tplScopeChk" checked> 本文の &lt;style&gt; を記事の中だけに効くようにし、&lt;div class="my-custom-style"&gt; で囲んで送る</label>
+    <label class="check"><input type="checkbox" id="tplApply" checked> 下書き送信で新しく作るとき、カテゴリー・タグ・抜粋・カスタムフィールドなどを引き継ぐ</label>
+    <div class="st-actions"><button type="button" id="tplCheck">テンプレートを確認</button></div>
+    <p id="tplStatus" class="status"></p>
+  </div>
+  <div class="actions">
+    <button type="button" id="wpClear">設定を削除</button>
+    <span style="flex:1"></span>
+    <button type="button" id="wpTest">接続テスト</button>
+    <button type="button" id="wpCancel">閉じる</button>
+    <button type="button" id="wpSave" class="primary">保存</button>
+  </div>
+</dialog>
+
+<dialog id="storageDialog">
+  <h2>記事の保存先</h2>
+  <label class="check"><input type="radio" name="stMode" value="local"> <strong>このPC</strong>（オフラインでも保存できます）</label>
+  <div class="st-sub">
+    <div class="sub">保存フォルダ: <code id="stFolder"></code></div>
+    <div class="st-actions">
+      <button type="button" id="stChoose">フォルダを変更…</button>
+      <button type="button" id="stOpen">フォルダを開く</button>
+    </div>
+  </div>
+  <label class="check"><input type="radio" name="stMode" value="server"> <strong>社内サーバー</strong>（みんなと記事一覧を共有。社内ネットワークが必要）</label>
+  <div class="st-sub">
+    <label>社内サーバーの URL<input id="stServerUrl" type="url" placeholder="http://192.168.11.27:8080"></label>
+    <div class="st-actions"><button type="button" id="stTest">接続テスト</button> <span id="stTestResult" class="status"></span></div>
+  </div>
+  <p class="hint">保存先を切り替えても、記事は移動しません（それぞれの保存先に別々に保存されます）。
+    片方の記事をもう片方に移したいときは、記事を開いて切り替えてから保存してください。</p>
+  <div class="actions">
+    <button type="button" id="stCancel">キャンセル</button>
+    <button type="button" id="stOk" class="primary">決定</button>
+  </div>
+</dialog>
+
+<dialog id="wpResultDialog">
+  <h2 id="wrTitle">WordPress に送信しました</h2>
+  <p id="wrMsg"></p>
+  <p id="wrNotes" class="note" hidden style="white-space:pre-line"></p>
+  <p class="hint">
+    WordPress 側で、カテゴリー・タグ・公開日時などを設定してから公開してください。
+    もう一度送信すると、同じ投稿が更新されます。
+  </p>
+  <div class="actions">
+    <a id="wrPreview" class="btn" target="_blank" rel="noopener">プレビューを見る ↗</a>
+    <a id="wrEdit" class="btn primary" target="_blank" rel="noopener">WordPress で編集する ↗</a>
+    <button type="button" id="wrClose">閉じる</button>
+  </div>
+</dialog>
+
+<dialog id="thumbDialog">
+  <h2>サムネイル (アイキャッチ画像)</h2>
+  <div class="th-stage">
+    <img id="thPreview" alt="サムネイルのプレビュー" hidden>
+    <span id="thEmpty">未設定</span>
+  </div>
+  <p id="thInfo" class="status"></p>
+  <div id="thFromArticle">
+    <div class="sub">記事内の画像から選ぶ</div>
+    <div id="thGrid" class="th-grid"></div>
+  </div>
+  <label>画像のURL<input id="thUrl" type="url" placeholder="https://〇〇/wp-content/uploads/…/image.jpg"></label>
+  <label class="drop" id="thDrop">
+    PCの画像を選ぶ（ここにドラッグ・Ctrl+V で貼り付けも可）
+    <input type="file" id="thFile" accept="image/*" hidden>
+  </label>
+  <label class="check" id="thUploadRow" hidden>
+    <input type="checkbox" id="thUpload" checked> 決定するときにWordPressのメディアへアップロードする
+  </label>
+  <p class="note" id="thLocalNote" hidden>
+    ⚠ PCの画像は<strong>仮置き</strong>です。WP連携を設定してもう一度開くと、WordPressにアップロードできます。
+  </p>
+  <div class="note info" id="thWpBox" hidden>
+    <strong>WordPress での設定方法</strong><br>
+    投稿の編集画面 →「アイキャッチ画像を設定」→ メディアライブラリで
+    <code id="thFileName"></code> を選んでください（検索欄にファイル名を入れると早く見つかります）。
+    <div class="th-wp-actions">
+      <button type="button" id="thCopyName">ファイル名をコピー</button>
+      <button type="button" id="thCopyUrl">URLをコピー</button>
+      <a id="thOpenWp" target="_blank" rel="noopener" hidden>WordPressでこの画像を開く ↗</a>
+    </div>
+  </div>
+  <div class="actions">
+    <button type="button" id="thRemove" class="danger">サムネイルを外す</button>
+    <span style="flex:1"></span>
+    <button type="button" id="thCancel">キャンセル</button>
+    <button type="button" id="thOk" class="primary">決定</button>
+  </div>
+</dialog>
+
+<dialog id="videoDialog">
+  <h2 id="videoTitle">動画を挿入</h2>
+  <div class="tabs">
+    <button type="button" data-vtab="youtube" class="active">YouTube</button>
+    <button type="button" data-vtab="file">動画ファイル</button>
+  </div>
+  <section id="vYoutube">
+    <label>YouTube の動画の URL
+      <input id="ytUrl" type="url" placeholder="https://www.youtube.com/watch?v=… / https://youtu.be/…">
+    </label>
+    <p id="ytMsg" class="status err"></p>
+    <img id="ytThumb" class="v-thumb" alt="" hidden>
+    <p class="hint">限定公開の動画も使えます。WordPress 上で自動的にプレーヤーになります。</p>
+  </section>
+  <section id="vFilePane" hidden>
+    <label>動画の URL（WordPress のメディアにある動画）
+      <input id="vUrl" type="url" placeholder="https://〇〇/wp-content/uploads/…/movie.mp4">
+    </label>
+    <div class="or">または</div>
+    <label class="drop" id="vDrop">
+      PCの動画を選んで WordPress にアップロード（mp4 がおすすめ・ここにドラッグも可）
+      <input type="file" id="vFileInput" accept="video/*" hidden>
+    </label>
+    <p class="note" id="vNoWp" hidden>PCの動画をアップロードするには、先に「WP連携」を設定してください。 <a href="#" id="vOpenWp">設定する</a></p>
+    <p id="vFileInfo" class="status"></p>
+    <video id="vPreview" class="v-thumb" controls muted playsinline hidden></video>
+    <div class="row checks">
+      <label class="check"><input type="checkbox" id="vControls" checked> 再生ボタンを表示</label>
+      <label class="check"><input type="checkbox" id="vAutoplay"> 自動再生（音なし）</label>
+      <label class="check"><input type="checkbox" id="vLoop"> くり返し再生</label>
+    </div>
+    <label>幅
+      <select id="vWidth">
+        <option value="100%">100%</option><option value="75%">75%</option><option value="50%">50%</option>
+      </select>
+    </label>
+  </section>
+  <label>キャプション (任意)<input id="vCaption"></label>
+  <div class="actions">
+    <button type="button" id="vCancel">キャンセル</button>
+    <button type="button" id="vOk" class="primary">挿入</button>
+  </div>
+</dialog>
+
+<dialog id="codeDialog">
+  <h2 id="codeTitle">コードブロックを挿入</h2>
+  <label>言語 (任意・例: html, css, js, php)<input id="codeLang"></label>
+  <label>コード (そのまま貼り付けてください。&lt; などは自動で変換されます)
+    <textarea id="codeText" rows="14" spellcheck="false"></textarea>
+  </label>
+  <div class="actions">
+    <button type="button" id="codeCancel">キャンセル</button>
+    <button type="button" id="codeOk" class="primary">挿入</button>
+  </div>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+(() => {
+  // デスクトップ版 (Electron) で動いているときだけ使える機能。Web 版では null
+  const desktop = window.desktop || null;
+  const STORAGE_KEY = 'wp-html-editor:draft';
+  const NAME_KEY = 'wp-html-editor:name';
+  const MODE_KEY = 'wp-html-editor:mode';
+
+  // WordPressテーマに近い簡易スタイル (プレビュー用。保存/コピーには含まれない)
+  const ARTICLE_CSS = `
+    body { font-family: "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif; line-height: 1.9;
+           color: #333; max-width: 760px; margin: 0 auto; padding: 24px 20px 80px; font-size: 16px; }
+    h2 { font-size: 1.5em; border-left: 6px solid #2271b1; background: #f3f6f9; padding: .5em .8em; margin: 2em 0 1em; line-height: 1.5; }
+    h3 { font-size: 1.25em; border-bottom: 2px solid #2271b1; padding-bottom: .3em; margin: 1.8em 0 .8em; }
+    h4 { font-size: 1.1em; margin: 1.5em 0 .6em; }
+    p { margin: 0 0 1.4em; }
+    a { color: #2271b1; }
+    img { max-width: 100%; height: auto; }
+    figure { margin: 1.5em 0; } figcaption { font-size: .85em; color: #666; text-align: center; }
+    table { border-collapse: collapse; width: 100%; margin: 1.5em 0; }
+    th, td { border: 1px solid #ccc; padding: .5em .8em; } th { background: #f3f3f3; }
+    blockquote { border-left: 4px solid #ccc; margin: 1.5em 0; padding: .5em 1em; color: #555; background: #fafafa; }
+    hr { border: 0; border-top: 1px solid #ddd; margin: 2em 0; }
+    code { background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 3px; padding: .1em .4em;
+           font-family: Consolas, Menlo, monospace; font-size: .9em; color: #c7254e; }
+    pre { background: #1e1e1e; color: #d4d4d4; padding: 1em 1.2em; border-radius: 6px; overflow: auto;
+          line-height: 1.6; font-size: 14px; margin: 1.5em 0; }
+    pre code { background: none; border: 0; padding: 0; color: inherit; font-size: inherit; }
+    .tpl-frame { margin: 0 0 1.5em; padding: .6em .8em; border: 1px dashed #b4b9be; border-radius: 6px; background: #f6f7f7; color: #646970; user-select: none; }
+    .tpl-frame:last-child { margin: 2em 0 0; }
+    .tpl-frame-label { font-size: 11px; font-weight: bold; margin-bottom: .3em; }
+    .tpl-frame-code { font: 12px/1.6 Consolas, monospace; white-space: pre-wrap; word-break: break-all; max-height: 9em; overflow: auto; }
+    .wp-more { text-align: center; color: #999; border-top: 1px dashed #bbb; margin: 2em 0; font-size: 12px; padding-top: 4px; }
+  `;
+
+  const SNIPPETS = {
+    h2: ['<h2>', '見出し', '</h2>', true],
+    h3: ['<h3>', '見出し', '</h3>', true],
+    h4: ['<h4>', '見出し', '</h4>', true],
+    p: ['<p>', 'テキスト', '</p>', true],
+    strong: ['<strong>', '強調テキスト', '</strong>', false],
+    a: ['<a href="https://">', 'リンクテキスト', '</a>', false],
+    code: ['<code>', 'コード', '</code>', false],
+    ul: ['<ul>\n  <li>', '項目1', '</li>\n  <li>項目2</li>\n  <li>項目3</li>\n</ul>', true],
+    ol: ['<ol>\n  <li>', '手順1', '</li>\n  <li>手順2</li>\n  <li>手順3</li>\n</ol>', true],
+    table: ['<table>\n  <thead>\n    <tr><th>', '項目', '</th><th>内容</th></tr>\n  </thead>\n  <tbody>\n    <tr><td>A</td><td>説明</td></tr>\n    <tr><td>B</td><td>説明</td></tr>\n  </tbody>\n</table>', true],
+    blockquote: ['<blockquote>\n  <p>', '引用文', '</p>\n</blockquote>', true],
+    hr: ['<hr>', '', '', true],
+    more: ['<!--more-->', '', '', true],
+
+    // ---- 装飾パーツ (テーマに依存しないようインラインスタイルで記述) ----
+    boxPoint: ['<div style="border:2px solid #2271b1;border-radius:6px;background:#f3f8fc;padding:1em 1.2em;margin:1.5em 0;">\n  <p style="margin:0 0 .4em;font-weight:bold;color:#2271b1;">✔ ポイント</p>\n  <p style="margin:0;">', 'ここに本文を入れます', '</p>\n</div>', true],
+    boxWarn: ['<div style="border:2px solid #d63638;border-radius:6px;background:#fcf0f1;padding:1em 1.2em;margin:1.5em 0;">\n  <p style="margin:0 0 .4em;font-weight:bold;color:#d63638;">⚠ 注意</p>\n  <p style="margin:0;">', 'ここに本文を入れます', '</p>\n</div>', true],
+    boxMemo: ['<div style="border:1px solid #c3c4c7;border-radius:6px;background:#f6f7f7;padding:1em 1.2em;margin:1.5em 0;">\n  <p style="margin:0 0 .4em;font-weight:bold;color:#50575e;">📝 メモ</p>\n  <p style="margin:0;">', 'ここに本文を入れます', '</p>\n</div>', true],
+    marker: ['<span style="background:linear-gradient(transparent 60%,#fff176 60%);font-weight:bold;">', 'マーカーを引く文字', '</span>', false],
+    redBold: ['<strong style="color:#d63638;">', '目立たせる文字', '</strong>', false],
+    button: ['<p style="text-align:center;margin:2em 0;">\n  <a href="https://" style="display:inline-block;background:#2271b1;color:#fff;padding:.8em 2.5em;border-radius:999px;text-decoration:none;font-weight:bold;box-shadow:0 3px 0 #135e96;">', 'ボタンの文字', '</a>\n</p>', true],
+    bubble: ['<div style="display:flex;gap:14px;align-items:flex-start;margin:1.5em 0;">\n  <div style="flex:0 0 64px;text-align:center;font-size:12px;color:#787c82;">\n    <div style="width:64px;height:64px;border-radius:50%;background:#e0e0e0;display:flex;align-items:center;justify-content:center;font-size:32px;">👤</div>\n    名前\n  </div>\n  <div style="position:relative;flex:1;background:#f3f6f9;border:1px solid #c3d3e3;border-radius:8px;padding:.8em 1em;">\n    <span style="position:absolute;left:-7px;top:22px;width:12px;height:12px;background:#f3f6f9;border-left:1px solid #c3d3e3;border-bottom:1px solid #c3d3e3;transform:rotate(45deg);"></span>\n    ', 'セリフを入れます', '\n  </div>\n</div>', true],
+    check: ['<ul style="list-style:none;padding:1em 1.2em;margin:1.5em 0;border:1px dashed #00a32a;border-radius:6px;">\n  <li><span style="color:#00a32a;font-weight:bold;">✔</span> ', '項目1', '</li>\n  <li><span style="color:#00a32a;font-weight:bold;">✔</span> 項目2</li>\n  <li><span style="color:#00a32a;font-weight:bold;">✔</span> 項目3</li>\n</ul>', true],
+    qa: ['<div style="border:1px solid #dcdcde;border-radius:6px;overflow:hidden;margin:1.5em 0;">\n  <p style="margin:0;padding:.8em 1em;background:#f6f7f7;font-weight:bold;"><span style="color:#2271b1;">Q.</span> ', '質問を入れます', '</p>\n  <p style="margin:0;padding:.8em 1em;"><span style="color:#d63638;font-weight:bold;">A.</span> 回答を入れます</p>\n</div>', true],
+    note: ['<p style="font-size:.85em;color:#787c82;">※', '注釈を入れます', '</p>', true],
+  };
+
+  const SAMPLE = `<h2>はじめに</h2>
+<p>ここに記事の導入文を書きます。左側でHTMLを編集すると、右側のプレビューにすぐ反映されます。</p>
+
+<h2>本文の見出し</h2>
+<p>WordPressでは記事タイトルがH1になるため、本文の見出しは<strong>H2から</strong>始めるのがおすすめです。</p>
+
+<h3>小見出し</h3>
+<ul>
+  <li>「ビジュアル編集」に切り替えると、HTMLを触らずに画面へ直接書けます</li>
+  <li>上の「挿入」ボタンでよく使うタグを入れられます</li>
+  <li>内容はブラウザに自動保存されます</li>
+  <li>完成したら「HTMLをコピー」でWordPressに貼り付けます</li>
+</ul>
+`;
+
+  // ---------- エディター (CodeMirror が読めない環境ではテキストエリアで動作) ----------
+  const fallback = document.getElementById('fallback');
+  let cm = null;
+  if (window.CodeMirror) {
+    cm = CodeMirror.fromTextArea(fallback, {
+      mode: 'htmlmixed', lineNumbers: true, lineWrapping: true,
+      autoCloseTags: true, matchTags: { bothTags: true }, tabSize: 2, indentUnit: 2,
+    });
+  }
+  const editor = {
+    get: () => cm ? cm.getValue() : fallback.value,
+    set: (v) => {
+      if (cm) cm.setValue(v);
+      else { fallback.value = v; fallback.dispatchEvent(new Event('input')); }
+    },
+    onChange: (fn) => cm ? cm.on('change', fn) : fallback.addEventListener('input', fn),
+    focus: () => cm ? cm.focus() : fallback.focus(),
+    insert(before, middle, after, block) {
+      if (cm) {
+        const sel = cm.getSelection();
+        const mid = sel || middle;
+        const cur = cm.getCursor('from');
+        let prefix = '';
+        if (block && cur.ch > 0) prefix = '\n';
+        cm.replaceSelection(prefix + before + mid + after + (block ? '\n' : ''));
+        // 置き換え用テキスト部分を選択状態にする
+        if (mid) {
+          const startText = prefix + before;
+          const lines = startText.split('\n');
+          const line = cur.line + lines.length - 1;
+          const ch = (lines.length === 1 ? cur.ch : 0) + lines[lines.length - 1].length;
+          cm.setSelection({ line, ch }, { line, ch: ch + mid.length });
+        }
+        cm.focus();
+      } else {
+        const s = fallback.selectionStart, e = fallback.selectionEnd;
+        const v = fallback.value;
+        const mid = v.slice(s, e) || middle;
+        const prefix = block && s > 0 && v[s - 1] !== '\n' ? '\n' : '';
+        const text = prefix + before + mid + after + (block ? '\n' : '');
+        fallback.value = v.slice(0, s) + text + v.slice(e);
+        const selStart = s + prefix.length + before.length;
+        fallback.setSelectionRange(selStart, selStart + mid.length);
+        fallback.focus();
+        fallback.dispatchEvent(new Event('input'));
+      }
+    },
+  };
+
+  // ---------- プレビュー ----------
+  const preview = document.getElementById('preview');
+  const chkStyle = document.getElementById('chkStyle');
+  const MORE_HTML = '<div class="wp-more" contenteditable="false">― 続きを読む ―</div>';
+  let mode = 'split';
+
+  // 動画まわりのプレビュー用スタイル (保存・コピーする HTML には含まれない)
+  const MEDIA_CSS = `
+    figure.wp-block-video { margin: 1.5em 0; text-align: center; }
+    figure.wp-block-video video { max-width: 100%; height: auto; background: #000; }
+    figure.wp-block-embed { margin: 1.5em 0; }
+    figure.wp-block-embed figcaption, figure.wp-block-video figcaption { font-size: .85em; color: #666; text-align: center; }
+    .wp-block-embed__wrapper[data-pv-style] {
+      position: relative; aspect-ratio: 16 / 9; background: #000 center / cover no-repeat;
+      font-size: 0; color: transparent; border-radius: 4px; overflow: hidden; cursor: default;
+    }
+    .wp-block-embed__wrapper[data-pv-style]::after {
+      content: "▶"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: 68px; height: 48px; border-radius: 12px; background: rgba(255, 0, 0, .9);
+      color: #fff; font-size: 22px; line-height: 48px; text-align: center;
+    }
+    .wp-block-embed__wrapper[data-pv-style]::before {
+      content: "YouTube (WordPressで再生できます)"; position: absolute; left: 8px; bottom: 8px;
+      font-size: 11px; color: #fff; background: rgba(0, 0, 0, .6); padding: 2px 6px; border-radius: 3px;
+    }
+  `;
+
+  // YouTube の URL から動画IDを取り出す (対応: watch?v= / youtu.be / shorts / embed / live)
+  function youtubeId(u) {
+    try {
+      const url = new URL(String(u).trim());
+      const h = url.hostname.replace(/^(www|m|music)\./, '');
+      let id = null;
+      if (h === 'youtu.be') id = url.pathname.slice(1).split('/')[0];
+      else if (h === 'youtube.com' || h === 'youtube-nocookie.com') {
+        id = url.searchParams.get('v');
+        const m = url.pathname.match(/^\/(shorts|embed|live|v)\/([\w-]+)/);
+        if (!id && m) id = m[2];
+      }
+      return id && /^[\w-]{6,20}$/.test(id) ? id : null;
+    } catch (e) { return null; }
+  }
+
+  // プレビュー上だけの飾り (YouTubeのサムネイル表示など)。書き戻すときに serializeVisual で外す
+  function decoratePreview(d) {
+    if (!d) return;
+    d.querySelectorAll('figure.wp-block-embed').forEach(fig => {
+      const wrap = fig.querySelector('.wp-block-embed__wrapper');
+      const id = wrap && youtubeId(wrap.textContent);
+      if (!id || wrap.hasAttribute('data-pv-style')) return;
+      fig.setAttribute('contenteditable', 'false'); // URLを誤って書き換えないよう、直接は編集させない
+      fig.setAttribute('data-pv', '');
+      wrap.setAttribute('data-pv-style', '');
+      wrap.setAttribute('style', `background-image:url(https://i.ytimg.com/vi/${id}/hqdefault.jpg)`);
+    });
+    d.querySelectorAll('figure.wp-block-video').forEach(fig => {
+      if (fig.hasAttribute('data-pv')) return;
+      fig.setAttribute('contenteditable', 'false');
+      fig.setAttribute('data-pv', '');
+    });
+  }
+
+  // テンプレートの枠 (先頭・末尾のショートコード) を、プレビューに灰色の箱で表示する。
+  // 書き戻すときは serializeVisual で取り除くので、本文には入らない。
+  function framePreview(part) {
+    if (!frameEnabled() || !tplFrame || !tplFrame[part]) return '';
+    const text = part === 'head' ? headWithTitle(tplFrame.head, titleInput.value.trim() || '(記事タイトル)') : tplFrame.foot;
+    const label = part === 'head'
+      ? `テンプレート「${tplFrame.title}」の先頭 (タイトル帯など)`
+      : `テンプレート「${tplFrame.title}」の末尾 (参考・著者・目次・広告など)`;
+    return `<div class="tpl-frame ${part}" contenteditable="false"><div class="tpl-frame-label">${esc(label)} ― WordPress に送るときに自動で付きます</div>` +
+      `<div class="tpl-frame-code">${esc(text)}</div></div>`;
+  }
+
+  function renderPreview() {
+    clearTimeout(visualTimer);
+    const html = framePreview('head') + editor.get().replace(/<!--more-->/g, MORE_HTML) + framePreview('foot');
+    const css = chkStyle.checked ? ARTICLE_CSS : 'body{font-family:sans-serif;padding:16px;} .wp-more{color:#999;border-top:1px dashed #bbb;}';
+    const doc = `<!doctype html><html><head><meta charset="utf-8"><style>${css}${MEDIA_CSS}</style></head><body>${html}</body></html>`;
+    const scrollY = preview.contentWindow ? preview.contentWindow.scrollY : 0;
+    preview.onload = () => {
+      preview.contentWindow.scrollTo(0, scrollY);
+      decoratePreview(preview.contentDocument);
+      if (mode === 'visual') setupVisual();
+    };
+    preview.srcdoc = doc;
+  }
+  chkStyle.addEventListener('change', () => { syncFromVisual(); renderPreview(); });
+
+  // ---------- ビジュアル編集 (HTMLを触らずにプレビュー上で直接編集) ----------
+  let visualTimer = null;
+  let syncingFromVisual = false;
+
+  function setupVisual() {
+    const d = preview.contentDocument;
+    if (!d || !d.body) return;
+    const body = d.body;
+    // 本文が空なら、書き始められるよう空の段落を置く (テンプレートの枠の表示はのぞいて判定)
+    const content = [...body.childNodes].filter(n => !(n.classList && n.classList.contains('tpl-frame')));
+    if (!content.some(n => n.nodeType === 1 || n.textContent.trim())) {
+      const p = d.createElement('p');
+      p.innerHTML = '<br>';
+      body.insertBefore(p, body.querySelector(':scope > .tpl-frame.foot'));
+    }
+    body.contentEditable = 'true';
+    body.spellcheck = false;
+    try { d.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) {}
+    const st = d.createElement('style');
+    st.textContent = 'body[contenteditable]{outline:none;min-height:80vh;caret-color:#2271b1}';
+    d.head.appendChild(st);
+    // 入力のたびに少し待ってからHTMLへ書き戻す
+    new MutationObserver(() => {
+      clearTimeout(visualTimer);
+      visualTimer = setTimeout(syncFromVisual, 300);
+    }).observe(body, { subtree: true, childList: true, characterData: true, attributes: true });
+    d.addEventListener('keydown', onShortcut);
+
+    // 画像・コードブロックはダブルクリックで編集画面を開く
+    d.addEventListener('dblclick', (e) => {
+      const t = e.target;
+      if (t.tagName === 'IMG') { e.preventDefault(); openImageDialog(t); return; }
+      const media = t.closest && t.closest('figure.wp-block-embed, figure.wp-block-video, video');
+      if (media) { e.preventDefault(); openVideoDialog(media.closest('figure') || media); return; }
+      const pre = t.closest && t.closest('pre');
+      if (pre) { e.preventDefault(); openCodeDialog(pre); }
+    });
+    // 画像の貼り付け・ドラッグ&ドロップ → 画像ダイアログへ
+    const imageFileOf = (dt) => dt && [...dt.files].find(f => f.type.startsWith('image/'));
+    d.addEventListener('paste', (e) => {
+      const f = imageFileOf(e.clipboardData);
+      if (!f) return;
+      e.preventDefault();
+      openImageDialog(null);
+      loadLocalImage(f);
+    });
+    d.addEventListener('dragover', (e) => {
+      if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault();
+    });
+    d.addEventListener('drop', (e) => {
+      const f = imageFileOf(e.dataTransfer);
+      if (!f) return;
+      e.preventDefault();
+      const r = d.caretRangeFromPoint && d.caretRangeFromPoint(e.clientX, e.clientY);
+      if (r) restoreRange(r);
+      openImageDialog(null);
+      loadLocalImage(f);
+    });
+  }
+
+  function isVisualReady() {
+    const d = preview.contentDocument;
+    return mode === 'visual' && d && d.body && d.body.getAttribute('contenteditable') === 'true';
+  }
+
+  function serializeVisual() {
+    const d = preview.contentDocument;
+    const body = d.body.cloneNode(true);
+    body.querySelectorAll('.wp-more').forEach(el => el.replaceWith(d.createComment('more')));
+    body.querySelectorAll('.tpl-frame').forEach(el => el.remove()); // テンプレートの枠の表示は本文ではない
+    // プレビュー用の飾りを外す
+    body.querySelectorAll('[data-pv]').forEach(el => { el.removeAttribute('data-pv'); el.removeAttribute('contenteditable'); });
+    body.querySelectorAll('[data-pv-style]').forEach(el => { el.removeAttribute('data-pv-style'); el.removeAttribute('style'); });
+    // HTML表示に戻したとき読みやすいよう、段落などの間に改行を入れる
+    [...body.childNodes].forEach(n => {
+      if (n.nodeType === 3) return;
+      const prev = n.previousSibling;
+      if (prev && !(prev.nodeType === 3 && prev.data.includes('\n'))) body.insertBefore(d.createTextNode('\n'), n);
+    });
+    // 末尾の空段落 (入力用に足したもの) は出力しない
+    return body.innerHTML.replace(/(\s*<p><br><\/p>)+\s*$/, '').trim() + '\n';
+  }
+
+  function syncFromVisual() {
+    clearTimeout(visualTimer);
+    if (!isVisualReady()) return;
+    const html = serializeVisual();
+    if (html === editor.get()) return;
+    syncingFromVisual = true;
+    try { editor.set(html); } finally { syncingFromVisual = false; }
+    scheduleUpdate(false);
+  }
+
+  const esc = (s) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function findText(node, t) {
+    if (node.nodeType === 3) return node.data.includes(t) ? node : null;
+    const w = node.ownerDocument.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) if (w.currentNode.data.includes(t)) return w.currentNode;
+    return null;
+  }
+
+  // ビジュアル編集中のカーソル位置 (なければ末尾)
+  function visualRange() {
+    const d = preview.contentDocument, body = d.body;
+    const sel = preview.contentWindow.getSelection();
+    let range = sel.rangeCount ? sel.getRangeAt(0) : null;
+    if (!range || !body.contains(range.commonAncestorContainer)) {
+      range = d.createRange();
+      range.selectNodeContents(body);
+      range.collapse(false);
+    }
+    return range;
+  }
+  function restoreRange(range) {
+    const w = preview.contentWindow, sel = w.getSelection();
+    w.focus();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  function visualInsert(key) {
+    if (!isVisualReady()) return;
+    const range = visualRange();
+    restoreRange(range);
+
+    // 見出し・段落ボタンは、カーソルのある段落の種類を切り替える
+    if (['h2', 'h3', 'h4', 'p'].includes(key)) { preview.contentDocument.execCommand('formatBlock', false, key); return; }
+
+    let [before, middle, after, block] = SNIPPETS[key];
+    const selected = range.toString();
+    if (key === 'a' || key === 'button') {
+      const url = prompt('リンク先のURLを入力してください', 'https://');
+      if (!url) return;
+      before = before.replace('href="https://"', `href="${esc(url)}"`);
+    }
+    visualPlace(range, before + (selected ? esc(selected) : middle) + after, block, selected ? null : middle);
+  }
+
+  // html をカーソル位置に入れる。block なら段落の下に入れ、target の文字があれば選択状態にする
+  function visualPlace(range, html, block, target, replaceEl) {
+    const d = preview.contentDocument, w = preview.contentWindow, body = d.body;
+    const sel = w.getSelection();
+    const tpl = d.createElement('template');
+    tpl.innerHTML = html.replace(/<!--more-->/g, MORE_HTML);
+    const nodes = [...tpl.content.childNodes];
+    if (replaceEl) {
+      replaceEl.replaceWith(tpl.content);
+    } else if (block) {
+      if (!range.collapsed) range.deleteContents();
+      let top = range.startContainer;
+      while (top && top.parentNode !== body) top = top.parentNode;
+      const isBlankP = top && top.nodeType === 1 && top.tagName === 'P' &&
+        !top.textContent.trim() && !top.querySelector('img');
+      if (!top) body.insertBefore(tpl.content, body.childNodes[range.startOffset] || null);
+      else if (isBlankP) top.replaceWith(tpl.content);
+      else top.after(tpl.content);
+      // 続けて書けるよう、最後なら空の段落を足す
+      const lastEl = nodes.filter(n => n.nodeType === 1).pop();
+      if (lastEl && !lastEl.nextElementSibling) {
+        const p = d.createElement('p');
+        p.innerHTML = '<br>';
+        lastEl.after(p);
+      }
+    } else {
+      if (!range.collapsed) range.deleteContents();
+      range.insertNode(tpl.content);
+    }
+
+    // 仮の文字を選択状態にして、すぐ書き換えられるようにする
+    const r = d.createRange();
+    const tn = target && nodes.map(n => findText(n, target)).find(Boolean);
+    if (tn) {
+      const i = tn.data.indexOf(target);
+      r.setStart(tn, i);
+      r.setEnd(tn, i + target.length);
+    } else {
+      const last = nodes[nodes.length - 1];
+      const next = block && last.nextElementSibling;
+      if (next) { r.selectNodeContents(next); r.collapse(true); }
+      else { r.setStartAfter(last); r.collapse(true); }
+    }
+    sel.removeAllRanges();
+    sel.addRange(r);
+  }
+
+  // ---------- ダイアログ共通 (画像・コードブロック) ----------
+  const $ = (id) => document.getElementById(id);
+  let dialogCtx = {};
+
+  // ダイアログを開く前に、カーソル位置と選択中の文字を覚えておく
+  function captureContext(replaceEl) {
+    const ctx = { range: null, replaceEl: replaceEl || null, selectedText: '' };
+    if (isVisualReady()) {
+      ctx.range = visualRange().cloneRange();
+      ctx.selectedText = ctx.range.toString();
+    } else if (cm) {
+      ctx.selectedText = cm.getSelection();
+    } else {
+      ctx.selectedText = fallback.value.slice(fallback.selectionStart, fallback.selectionEnd);
+    }
+    return ctx;
+  }
+
+  function insertHtml(html, block, ctx) {
+    if (isVisualReady()) {
+      const d = preview.contentDocument;
+      let range = ctx.range && d.contains(ctx.range.startContainer) ? ctx.range : visualRange();
+      const replaceEl = ctx.replaceEl && d.contains(ctx.replaceEl) ? ctx.replaceEl : null;
+      if (!ctx.consumeSelection) range.collapse(false); // 選択中の文字は消さない
+      restoreRange(range);
+      visualPlace(range, html, block, null, replaceEl);
+      decoratePreview(d);
+    } else {
+      // consumeSelection: 選択範囲を挿入内容で置き換える / それ以外: 選択の後ろに入れる
+      if (cm) {
+        if (ctx.consumeSelection) cm.replaceSelection('');
+        else cm.setCursor(cm.getCursor('to'));
+      } else {
+        const s = fallback.selectionStart, e = fallback.selectionEnd;
+        if (ctx.consumeSelection) fallback.setRangeText('', s, e, 'start');
+        else fallback.setSelectionRange(e, e);
+      }
+      editor.insert(html, '', '', block);
+    }
+  }
+
+  // ---------- 画像 ----------
+  const imgDialog = $('imgDialog'), imgUrl = $('imgUrl'), imgFile = $('imgFile'), imgDrop = $('imgDrop'),
+    imgPreview = $('imgPreview'), imgAlt = $('imgAlt'), imgCaption = $('imgCaption'),
+    imgWidth = $('imgWidth'), imgAlign = $('imgAlign'), imgLink = $('imgLink'),
+    imgLocalNote = $('imgLocalNote'), imgOk = $('imgOk');
+  let imgData = null; // PCから読み込んだ画像 (data URL)
+
+  function imgSrc() { return imgUrl.value.trim() || imgData || ''; }
+  let imgFileName = '';
+  function refreshImgPreview() {
+    const src = imgSrc();
+    imgPreview.hidden = !src;
+    if (src) imgPreview.src = src;
+    const isLocal = !!(imgData && !imgUrl.value.trim());
+    const upload = isLocal && wpReady();
+    $('imgUploadRow').hidden = !upload;
+    imgLocalNote.hidden = !isLocal || (upload && $('imgUpload').checked);
+  }
+
+  function openImageDialog(existingImg) {
+    let replaceEl = null;
+    imgData = null;
+    imgFileName = '';
+    $('imgUpload').checked = true;
+    imgUrl.value = ''; imgAlt.value = ''; imgCaption.value = ''; imgLink.value = '';
+    imgWidth.value = ''; imgAlign.value = 'center';
+    if (existingImg) {
+      const fig = existingImg.closest('figure');
+      replaceEl = fig || existingImg.closest('a') || existingImg;
+      const src = existingImg.getAttribute('src') || '';
+      if (src.startsWith('data:')) imgData = src; else imgUrl.value = src;
+      imgAlt.value = existingImg.getAttribute('alt') || '';
+      imgWidth.value = [...imgWidth.options].some(o => o.value === existingImg.style.width) ? existingImg.style.width : '';
+      const a = existingImg.closest('a');
+      if (a) imgLink.value = a.getAttribute('href') || '';
+      if (fig) {
+        const cap = fig.querySelector('figcaption');
+        if (cap) imgCaption.value = cap.textContent.trim();
+        if (['left', 'right', 'center'].includes(fig.style.textAlign)) imgAlign.value = fig.style.textAlign;
+      }
+    }
+    dialogCtx = captureContext(replaceEl);
+    $('imgTitle').textContent = existingImg ? '画像を編集' : '画像を挿入';
+    imgOk.textContent = existingImg ? '更新' : '挿入';
+    refreshImgPreview();
+    imgDialog.showModal();
+    imgUrl.focus();
+  }
+
+  function readAsDataURL(file) {
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(r.result);
+      r.onerror = rej;
+      r.readAsDataURL(file);
+    });
+  }
+  // 大きな画像は幅1600pxまで縮小して、下書き保存の容量を抑える
+  async function compressImage(file) {
+    const src = await readAsDataURL(file);
+    if (/image\/(gif|svg)/.test(file.type)) return src;
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = src; });
+    const scale = Math.min(1, 1600 / img.naturalWidth);
+    if (scale === 1 && file.size < 400 * 1024) return src;
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * scale);
+    c.height = Math.round(img.naturalHeight * scale);
+    const g = c.getContext('2d');
+    const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+    if (type === 'image/jpeg') { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }
+    g.drawImage(img, 0, 0, c.width, c.height);
+    let out = c.toDataURL(type, 0.85);
+    if (type === 'image/png' && out.length > 800 * 1024) out = c.toDataURL('image/webp', 0.85);
+    return out;
+  }
+  async function loadLocalImage(file) {
+    if (!file || !file.type.startsWith('image/')) { toast('画像ファイルを選んでください'); return; }
+    try {
+      imgData = await compressImage(file);
+      imgFileName = file.name || '';
+      imgUrl.value = '';
+      refreshImgPreview();
+    } catch (e) { toast('画像を読み込めませんでした'); }
+  }
+
+  imgUrl.addEventListener('input', refreshImgPreview);
+  imgPreview.addEventListener('error', () => { imgPreview.hidden = true; }); // 読めないURLは枠ごと隠す
+  imgFile.addEventListener('change', () => { loadLocalImage(imgFile.files[0]); imgFile.value = ''; });
+  imgDrop.addEventListener('dragover', (e) => { e.preventDefault(); imgDrop.classList.add('over'); });
+  imgDrop.addEventListener('dragleave', () => imgDrop.classList.remove('over'));
+  imgDrop.addEventListener('drop', (e) => {
+    e.preventDefault();
+    imgDrop.classList.remove('over');
+    loadLocalImage(e.dataTransfer.files[0]);
+  });
+  imgDialog.addEventListener('paste', (e) => {
+    const f = [...(e.clipboardData ? e.clipboardData.files : [])].find(f => f.type.startsWith('image/'));
+    if (f) { e.preventDefault(); loadLocalImage(f); }
+  });
+
+  function buildImageHtml() {
+    const width = imgWidth.value;
+    const style = width ? `width:${width};height:auto;` : 'max-width:100%;height:auto;';
+    let img = `<img src="${esc(imgSrc())}" alt="${esc(imgAlt.value.trim())}" style="${style}">`;
+    const link = imgLink.value.trim();
+    if (link) img = `<a href="${esc(link)}">${img}</a>`;
+    const cap = imgCaption.value.trim();
+    return `<figure style="text-align:${imgAlign.value};margin:1.5em 0;">\n  ${img}\n` +
+      (cap ? `  <figcaption>${esc(cap)}</figcaption>\n` : '') + '</figure>';
+  }
+
+  $('imgUpload').addEventListener('change', refreshImgPreview);
+
+  imgOk.addEventListener('click', async () => {
+    if (!imgSrc()) { toast('画像のURLを入力するか、PCの画像を選んでください'); imgUrl.focus(); return; }
+    if (!imgAlt.value.trim() && !confirm('画像の説明 (alt) が空です。このまま入れますか？\n(説明があると検索や読み上げに有利です)')) { imgAlt.focus(); return; }
+    // PCの画像は、先にWordPressへアップロードしてURLに置き換える
+    if (imgData && !imgUrl.value.trim() && wpReady() && $('imgUpload').checked) {
+      const label = imgOk.textContent;
+      imgOk.disabled = true;
+      imgOk.textContent = 'アップロード中…';
+      try {
+        const blob = dataUrlToBlob(imgData);
+        imgUrl.value = await wpUploadImage(blob, safeFileName(imgFileName, blob.type),
+          { alt: imgAlt.value.trim(), caption: imgCaption.value.trim() });
+        imgData = null;
+        toast('WordPressのメディアにアップロードしました');
+      } catch (e) {
+        alert(e.message + '\n\n「挿入するときにWordPressへアップロードする」のチェックを外すと、仮置きで入れられます。');
+        return;
+      } finally {
+        imgOk.disabled = false;
+        imgOk.textContent = label;
+      }
+    }
+    imgDialog.close();
+    insertHtml(buildImageHtml(), true, dialogCtx);
+  });
+  $('imgCancel').addEventListener('click', () => imgDialog.close());
+
+  // ---------- WordPress連携 (REST API でメディアへ直接アップロード) ----------
+  const WP_KEY = 'wp-html-editor:wp';
+  const wpDialog = $('wpDialog'), wpUrl = $('wpUrl'), wpUser = $('wpUser'), wpPass = $('wpPass'),
+    wpRemember = $('wpRemember'), wpStatus = $('wpStatus'), btnWp = $('btnWp');
+  let wpConf = loadWpConf();
+
+  function loadWpConf() {
+    // デスクトップ版は Windows の暗号化機能で保存したものを使う
+    if (desktop) {
+      try {
+        const v = desktop.secretGet(WP_KEY);
+        if (v) return { ...JSON.parse(v), remember: true };
+        const s = sessionStorage.getItem(WP_KEY);
+        if (s) return { ...JSON.parse(s), remember: false };
+      } catch (e) {}
+      return null;
+    }
+    try {
+      for (const s of [localStorage, sessionStorage]) {
+        const v = s.getItem(WP_KEY);
+        if (v) return { ...JSON.parse(v), remember: s === localStorage };
+      }
+    } catch (e) {}
+    return null;
+  }
+  // 「このブラウザに保存」がオフならタブを閉じるまでだけ覚える
+  function saveWpConf(conf) {
+    try { localStorage.removeItem(WP_KEY); sessionStorage.removeItem(WP_KEY); } catch (e) {}
+    if (desktop) {
+      desktop.secretSet(WP_KEY, null);
+      const json = conf && JSON.stringify({ url: conf.url, user: conf.user, pass: conf.pass });
+      if (conf && conf.remember && !desktop.secretSet(WP_KEY, json)) {
+        alert('パスワードをこのPCに保存できませんでした。アプリを閉じるまでの間だけ使えます。');
+        conf.remember = false;
+      }
+      if (conf && !conf.remember) try { sessionStorage.setItem(WP_KEY, json); } catch (e) {}
+      wpConf = conf;
+      updateWpUi();
+      return;
+    }
+    if (conf) {
+      try {
+        (conf.remember ? localStorage : sessionStorage)
+          .setItem(WP_KEY, JSON.stringify({ url: conf.url, user: conf.user, pass: conf.pass }));
+      } catch (e) {}
+    }
+    wpConf = conf;
+    updateWpUi();
+  }
+  function wpReady() { return !!(wpConf && wpConf.url && wpConf.user && wpConf.pass); }
+  function updateWpUi() {
+    btnWp.textContent = wpReady() ? 'WP連携 ✓' : 'WP連携';
+    btnWp.title = wpReady() ? `${wpConf.url} に ${wpConf.user} で接続` : 'WordPressとの接続設定';
+    updateStats();
+    updateWpPostUi(); // 接続先が変わると「更新」か「新規送信」かも変わる
+  }
+
+  function normalizeSiteUrl(u) {
+    u = u.trim().replace(/\/+$/, '').replace(/\/wp-admin.*$/, '').replace(/\/wp-json.*$/, '');
+    if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
+    return u;
+  }
+  const b64utf8 = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+
+  function wpErrorMessage(status, data) {
+    if (status === 401) return 'ユーザー名またはアプリケーションパスワードが正しくありません。\n(サーバーの設定で認証情報が届いていない場合もあります)';
+    if (status === 403) return 'このユーザーには画像をアップロードする権限がありません。';
+    if (status === 404) return 'WordPressのREST APIが見つかりません。サイトのURLを確認してください。';
+    if (status === 413) return 'ファイルが大きすぎます (サーバーのアップロード上限を超えています)。';
+    return (data && data.message) ? `WordPressのエラー: ${data.message}` : `WordPressのエラー (${status})`;
+  }
+
+  const apiStyle = {}; // サイトごとに、使えた REST API の形を覚えておく
+  async function wpFetch(conf, path, opts = {}) {
+    const headers = {
+      Authorization: 'Basic ' + b64utf8(conf.user + ':' + conf.pass.replace(/\s+/g, '')),
+      ...(opts.headers || {}),
+    };
+    // REST API の場所は2通りある。パーマリンク設定が「基本」のサイトは /wp-json/ が使えず ?rest_route= になる
+    const [p, q] = path.split('?');
+    const urls = {
+      pretty: conf.url + '/wp-json' + path,
+      plain: conf.url + '/?rest_route=' + p + (q ? '&' + q : ''),
+    };
+    const order = apiStyle[conf.url] === 'plain' ? ['plain', 'pretty'] : ['pretty', 'plain'];
+    let res = null, data = null;
+    for (const style of order) {
+      try { res = await fetch(urls[style], { ...opts, headers }); }
+      catch (e) { res = null; continue; } // 接続できない・ブラウザに拒否された → もう一方を試す
+      data = null;
+      try { data = await res.clone().json(); } catch (e) {}
+      if (data !== null) { apiStyle[conf.url] = style; break; } // JSON が返れば REST API
+    }
+    if (!res) {
+      const err = new Error('WordPressに接続できませんでした。\nサイトのURL、ネットワーク、またはサーバー側でこのツールからの接続が許可されているかを確認してください。');
+      err.fatal = true;
+      throw err;
+    }
+    if (data === null) {
+      const err = new Error(wpErrorMessage(404, null));
+      err.fatal = true;
+      throw err;
+    }
+    if (!res.ok) {
+      const err = new Error(wpErrorMessage(res.status, data));
+      err.fatal = [401, 403, 404].includes(res.status);
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  function safeFileName(name, type) {
+    const ext = {
+      'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg',
+      'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov', 'video/x-m4v': 'm4v', 'video/ogg': 'ogv',
+    }[type] || (String(type).startsWith('video/') ? 'mp4' : 'jpg');
+    let base = (name || '').replace(/\.[^.]+$/, '').normalize('NFKC')
+      .replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+    if (!base) base = (String(type).startsWith('video/') ? 'video-' : 'image-') + new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+    return `${base}.${ext}`;
+  }
+  function dataUrlToBlob(u) {
+    const [head, b64] = u.split(',');
+    const type = head.match(/data:([^;]+)/)[1];
+    const bin = atob(b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type });
+  }
+
+  // 画像をメディアに登録し、URLを返す。alt・キャプションもメディア側に設定する
+  async function wpUploadImage(blob, filename, meta = {}) {
+    return (await wpUploadMedia(blob, filename, meta)).source_url;
+  }
+  // 登録したメディアの情報 (id, source_url など) をそのまま返す版
+  async function wpUploadMedia(blob, filename, meta = {}) {
+    const media = await wpFetch(wpConf, '/wp/v2/media', {
+      method: 'POST',
+      headers: { 'Content-Type': blob.type || 'image/jpeg', 'Content-Disposition': `attachment; filename="${filename}"` },
+      body: blob,
+    });
+    if (meta.alt || meta.caption) {
+      try {
+        await wpFetch(wpConf, `/wp/v2/media/${media.id}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ alt_text: meta.alt || '', caption: meta.caption || '' }),
+        });
+      } catch (e) { /* alt の設定に失敗しても画像自体は使える */ }
+    }
+    return media;
+  }
+
+  function openWpDialog() {
+    wpUrl.value = wpConf ? wpConf.url : '';
+    wpUser.value = wpConf ? wpConf.user : '';
+    wpPass.value = wpConf ? wpConf.pass : '';
+    wpRemember.checked = wpConf ? wpConf.remember : true;
+    wpStatus.textContent = '';
+    wpStatus.className = 'status';
+    $('tplPrefix').value = tplConf.prefix;
+    $('tplApply').checked = tplConf.apply;
+    $('tplFrameChk').checked = tplConf.frame !== false;
+    $('tplScopeChk').checked = tplConf.scope !== false;
+    $('tplStatus').textContent = '';
+    wpDialog.showModal();
+    (wpUrl.value ? wpPass : wpUrl).focus();
+  }
+  function wpFormConf() {
+    return { url: normalizeSiteUrl(wpUrl.value), user: wpUser.value.trim(), pass: wpPass.value.trim(), remember: wpRemember.checked };
+  }
+  function setWpStatus(msg, kind) { wpStatus.textContent = msg; wpStatus.className = 'status ' + (kind || ''); }
+
+  $('wpTest').addEventListener('click', async () => {
+    const conf = wpFormConf();
+    if (!conf.url || !conf.user || !conf.pass) { setWpStatus('3つの項目をすべて入力してください', 'err'); return; }
+    setWpStatus('接続を確認しています…');
+    try {
+      const me = await wpFetch(conf, '/wp/v2/users/me?context=edit');
+      const canUpload = me.capabilities ? !!me.capabilities.upload_files : true;
+      setWpStatus(canUpload
+        ? `接続できました: ${me.name} さん (画像のアップロードができます)`
+        : `接続できましたが、${me.name} さんには画像をアップロードする権限がありません`, canUpload ? 'ok' : 'err');
+    } catch (e) { setWpStatus(e.message, 'err'); }
+  });
+  $('wpSave').addEventListener('click', () => {
+    const conf = wpFormConf();
+    if (!conf.url || !conf.user || !conf.pass) { setWpStatus('3つの項目をすべて入力してください', 'err'); return; }
+    saveWpConf(conf);
+    tplConf = { prefix: $('tplPrefix').value.trim(), apply: $('tplApply').checked, frame: $('tplFrameChk').checked, scope: $('tplScopeChk').checked };
+    saveTplConf();
+    wpDialog.close();
+    renderPreview();
+    refreshTplFrame(); // テンプレートの枠を読み直してプレビューに反映
+    toast('WordPress連携を保存しました');
+  });
+  $('wpClear').addEventListener('click', () => {
+    if (!confirm('このブラウザに保存したWordPressの接続設定を削除しますか？')) return;
+    saveWpConf(null);
+    wpDialog.close();
+    toast('接続設定を削除しました');
+  });
+  $('wpCancel').addEventListener('click', () => wpDialog.close());
+  btnWp.addEventListener('click', openWpDialog);
+
+  // ---------- テンプレート記事 (例: NewTechTemplate_v3) ----------
+  // WordPress にある「タイトルが ○○ で始まる投稿」のうち、タイトルの版番号がいちばん大きいものをテンプレートとして使う。
+  //   - 「テンプレから新規」… 本文の構成とアイキャッチを読み込んで新しい記事を始める
+  //   - 「WPに下書き送信」(新規作成時) … カテゴリー・タグ・抜粋・カスタムフィールドなどの設定を引き継ぐ
+  const TPL_KEY = 'wp-html-editor:wptpl';
+  let tplConf = (() => {
+    try { return { prefix: 'NewTechTemplate', apply: true, frame: true, ...JSON.parse(localStorage.getItem(TPL_KEY) || '{}') }; }
+    catch (e) { return { prefix: 'NewTechTemplate', apply: true, frame: true }; }
+  })();
+  function saveTplConf() { try { localStorage.setItem(TPL_KEY, JSON.stringify(tplConf)); } catch (e) {} }
+
+  // タイトルの接頭語のあとの数字を版番号として読む (_v3 → [3], -1.2 → [1,2], 番号なし → [0])
+  function tplVersion(title, prefix) {
+    const nums = title.slice(prefix.length).match(/\d+/g);
+    return nums ? nums.map(Number) : [0];
+  }
+  function cmpVersion(a, b) {
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      const d = (a[i] || 0) - (b[i] || 0);
+      if (d) return d;
+    }
+    return 0;
+  }
+  const STATUS_JA = { draft: '下書き', publish: '公開中', pending: 'レビュー待ち', future: '予約済み', private: '非公開' };
+
+  async function findTemplate(conf = wpConf, prefix = tplConf.prefix) {
+    // WordPress に連携プラグインが入っていれば、そちらを使う
+    // (「投稿者」権限でも読める。SEO プラグインの設定などもまとめて引き継げる)
+    try {
+      const r = await wpFetch(conf, '/wp-html-editor/v1/template');
+      if (!r.found) return { viaPlugin: true, notFound: true, prefix: r.prefix };
+      return {
+        viaPlugin: true, info: r, title: r.title, count: r.count, prefix: r.prefix,
+        post: { id: r.id, status: r.status, content: { raw: r.content }, featured_media: r.featured_media },
+      };
+    } catch (e) {
+      if (e.status !== 404) throw e; // 404 = プラグインなし → 標準の方法で探す
+    }
+    prefix = (prefix || '').trim();
+    if (!prefix) return null;
+    const items = await wpFetch(conf, `/wp/v2/posts?search=${encodeURIComponent(prefix)}` +
+      '&status=publish,future,draft,pending,private&context=edit&per_page=100');
+    const cands = items
+      .map(p => ({ p, title: ((p.title && p.title.raw) || '').trim() }))
+      .filter(x => x.title.toLowerCase().startsWith(prefix.toLowerCase()));
+    cands.sort((a, b) => cmpVersion(tplVersion(b.title, prefix), tplVersion(a.title, prefix)) ||
+      (b.p.modified > a.p.modified ? 1 : -1));
+    return cands.length ? { post: cands[0].p, title: cands[0].title, count: cands.length } : null;
+  }
+
+  // ----- テンプレートの「枠」 -----
+  // テンプレート本文を 先頭 (タイトル帯などのショートコード) / 見本の本文 / 末尾 (参考・著者・目次・広告など) に分ける。
+  //   先頭 = 最初から続くショートコード
+  //   末尾 = 本文のあと、最初に現れるショートコードから最後まで
+  const SC_RE = String.raw`\[[A-Za-z_][\w-]*(?:\s[^\]]*)?\]`;
+  function splitTemplate(raw) {
+    raw = String(raw || '').replace(/\r\n/g, '\n');
+    const headM = raw.match(new RegExp(`^(?:\\s*${SC_RE})+`));
+    const head = headM ? headM[0] : '';
+    const rest = raw.slice(head.length);
+    const next = rest.search(new RegExp(SC_RE));
+    if (next < 0) return { head: head.trim(), body: rest.trim(), foot: '' };
+    return { head: head.trim(), body: rest.slice(0, next).trim(), foot: rest.slice(next).trim() };
+  }
+  // 先頭のショートコードの最初の text="…" を記事タイトルにする (ショートコードを壊す記号は全角に)
+  function headWithTitle(head, title) {
+    const safe = String(title || '').replace(/"/g, '”').replace(/\[/g, '［').replace(/\]/g, '］');
+    return head.replace(/(\btext=")([^"]*)(")/, (_, a, _b, c) => a + safe + c);
+  }
+  const BODY_START = '<!-- wphe:body -->', BODY_END = '<!-- /wphe:body -->';
+  // WordPress に送る本文 = 先頭 + 本文 (目印で囲む) + 末尾
+  function framedContent(body, frame, title) {
+    return [frame.head ? headWithTitle(frame.head, title) : '', BODY_START, body.trim(), BODY_END, frame.foot]
+      .filter(Boolean).join('\n');
+  }
+  // 送信済みの投稿は、目印の間 (本文) だけを差し替える。WordPress 側で書き足した参考サイトなどは残す
+  function replaceBodyIn(existingRaw, body, title) {
+    const s = existingRaw.indexOf(BODY_START), e = existingRaw.indexOf(BODY_END);
+    if (s < 0 || e < s) return null;
+    const before = headWithTitle(existingRaw.slice(0, s), title);
+    return before + BODY_START + '\n' + body.trim() + '\n' + existingRaw.slice(e);
+  }
+
+  // ----- 記事の中だけに効くデザイン (.my-custom-style) -----
+  // 手作業でしていた「<style> の } を }.my-custom-style に置き換え、本文を <div class="my-custom-style"> で囲む」を自動で行う。
+  // セレクターの先頭に .my-custom-style を付けるので、サイト全体 (ヘッダーやサイドバー) の見た目は変わらない。
+  const SCOPE_CLASS = 'my-custom-style';
+
+  // 対応する } の位置を探す (文字列・入れ子に対応)
+  function matchBrace(css, open) {
+    let depth = 0;
+    for (let i = open; i < css.length; i++) {
+      const c = css[i];
+      if (c === '"' || c === "'") { const j = css.indexOf(c, i + 1); i = j < 0 ? css.length : j; continue; }
+      if (c === '{') depth++;
+      else if (c === '}' && --depth === 0) return i;
+    }
+    return css.length - 1;
+  }
+  // セレクターを1つずつ .my-custom-style の中だけに効くようにする
+  function scopeSelector(sel, scope) {
+    sel = sel.trim();
+    if (!sel || sel.startsWith(scope)) return sel;
+    // html / body / :root は「記事の入れ物」そのものに置き換える
+    const m = sel.match(/^(html|body|:root)(?=$|[\s>+~.:#\[])\s*(body(?=$|[\s>+~.:#\[]))?\s*/i);
+    if (m) return (scope + ' ' + sel.slice(m[0].length)).trim().replace(/\s+([>+~])/, ' $1');
+    return `${scope} ${sel}`;
+  }
+  function splitSelectors(s) {
+    const out = []; let depth = 0, cur = '';
+    for (const c of s) {
+      if (c === '(' || c === '[') depth++;
+      if (c === ')' || c === ']') depth--;
+      if (c === ',' && depth === 0) { out.push(cur); cur = ''; } else cur += c;
+    }
+    out.push(cur);
+    return out;
+  }
+  function scopeCss(css, scope = '.' + SCOPE_CLASS) {
+    css = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    let out = '', i = 0;
+    while (i < css.length) {
+      const brace = css.indexOf('{', i), semi = css.indexOf(';', i);
+      if (brace < 0) { out += css.slice(i); break; }
+      // @import / @charset など、ブロックのない命令
+      if (semi >= 0 && semi < brace && css.slice(i, semi).trim().startsWith('@')) { out += css.slice(i, semi + 1); i = semi + 1; continue; }
+      const prelude = css.slice(i, brace).trim();
+      const close = matchBrace(css, brace);
+      const inner = css.slice(brace + 1, close);
+      if (/^@(media|supports|container|layer|document)\b/i.test(prelude)) {
+        out += `${prelude} {${scopeCss(inner, scope)}}\n`;        // 中のルールにも付ける
+      } else if (prelude.startsWith('@')) {
+        out += `${prelude} {${inner}}\n`;                          // @keyframes / @font-face などはそのまま
+      } else if (prelude) {
+        out += `${splitSelectors(prelude).map(s => scopeSelector(s, scope)).join(', ')} {${inner}}\n`;
+      }
+      i = close + 1;
+    }
+    return out;
+  }
+  // WordPress / Elementor に入れる形にする: <style> の中身を記事の中だけに効くようにして、全体を div で囲む
+  function wrapForWp(html) {
+    html = html.trim();
+    if (!html || html.includes(`class="${SCOPE_CLASS}"`)) return html;
+    const scoped = html.replace(/(<style[^>]*>)([\s\S]*?)(<\/style>)/gi, (_, a, css, b) => a + '\n' + scopeCss(css) + b);
+    return `<div class="${SCOPE_CLASS}">\n${scoped}\n</div>`;
+  }
+  const scopeEnabled = () => tplConf.scope !== false;
+
+  // プレビュー用に、最後に読んだテンプレートの枠を覚えておく (オフラインでも表示できるように)
+  const TPLFRAME_KEY = 'wp-html-editor:tplframe';
+  let tplFrame = (() => { try { return JSON.parse(localStorage.getItem(TPLFRAME_KEY) || 'null'); } catch (e) { return null; } })();
+  function setTplFrame(t) {
+    tplFrame = t ? { ...splitTemplate(t.post.content.raw), title: t.title } : null;
+    try { tplFrame ? localStorage.setItem(TPLFRAME_KEY, JSON.stringify(tplFrame)) : localStorage.removeItem(TPLFRAME_KEY); } catch (e) {}
+  }
+  function frameEnabled() { return !!(tplConf.frame !== false && tplConf.prefix && wpReady()); }
+  async function refreshTplFrame() {
+    if (!wpReady() || !tplConf.prefix) return;
+    try {
+      const t = await findTemplate();
+      const before = JSON.stringify(tplFrame);
+      setTplFrame(t && !t.notFound ? t : null);
+      if (JSON.stringify(tplFrame) === before) return; // 変わっていなければ描き直さない
+      syncFromVisual(); // 描き直す前に、ビジュアル編集で入力中の内容を確定する
+      renderPreview();
+    } catch (e) { /* オフラインなどは前回の枠のまま */ }
+  }
+
+  // テンプレートから、新しい投稿に引き継ぐ設定を組み立てる
+  async function templateFields(tplPost) {
+    const fields = {}, carried = [];
+    // カテゴリー・タグ・独自の分類 (タクソノミー)
+    let taxes = {};
+    try { taxes = await wpFetch(wpConf, '/wp/v2/taxonomies?type=post'); } catch (e) {}
+    if (!Object.keys(taxes).length) taxes = { category: { name: 'カテゴリー', rest_base: 'categories' }, post_tag: { name: 'タグ', rest_base: 'tags' } };
+    const TAX_JA = { categories: 'カテゴリー', tags: 'タグ' };
+    for (const t of Object.values(taxes)) {
+      const v = tplPost[t.rest_base];
+      if (Array.isArray(v) && v.length) { fields[t.rest_base] = v; carried.push(`${TAX_JA[t.rest_base] || t.name} ${v.length}件`); }
+    }
+    // その他の投稿設定
+    for (const [k, label] of [['format', '投稿フォーマット'], ['comment_status', 'コメント設定'], ['ping_status', 'ピンバック設定'], ['template', 'テンプレート']]) {
+      if (tplPost[k] != null && tplPost[k] !== '') { fields[k] = tplPost[k]; if (k === 'template' || (k === 'format' && tplPost[k] !== 'standard')) carried.push(label); }
+    }
+    if (tplPost.excerpt && tplPost.excerpt.raw) { fields.excerpt = tplPost.excerpt.raw; carried.push('抜粋'); }
+    // カスタムフィールド (WordPress 側で REST API に公開されているもの) と ACF
+    if (tplPost.meta && typeof tplPost.meta === 'object' && !Array.isArray(tplPost.meta)) {
+      const meta = Object.fromEntries(Object.entries(tplPost.meta)
+        .filter(([k, v]) => k !== 'footnotes' && v !== '' && v != null && !(Array.isArray(v) && !v.length)));
+      if (Object.keys(meta).length) { fields.meta = meta; carried.push(`カスタムフィールド ${Object.keys(meta).length}項目`); }
+    }
+    if (tplPost.acf && typeof tplPost.acf === 'object' && !Array.isArray(tplPost.acf) && Object.keys(tplPost.acf).length) {
+      fields.acf = tplPost.acf;
+      carried.push(`ACF ${Object.keys(tplPost.acf).length}項目`);
+    }
+    return { fields, carried };
+  }
+
+  // テンプレートの本文とアイキャッチで新しい記事を始める
+  async function newFromTemplate() {
+    if (!wpReady()) { toast('先に「WP連携」を設定してください'); openWpDialog(); return; }
+    const btn = $('btnNewTpl'), label = btn.textContent;
+    btn.disabled = true; btn.textContent = '読み込み中…';
+    try {
+      const t = await findTemplate();
+      if (!t || t.notFound) {
+        alert(t && t.notFound
+          ? `タイトルが「${t.prefix}」で始まる投稿が見つかりません。\n\n` +
+            '・テンプレート名は WordPress の「設定 > 投稿設定」で決められています (連携プラグイン)'
+          : `タイトルが「${tplConf.prefix}」で始まる投稿が見つかりません。\n\n` +
+            '・テンプレート名は「WP連携」の画面で変えられます\n' +
+            '・ほかの人が作った下書き・非公開の投稿は、「編集者」以上の権限がないと読めません\n' +
+            '　(WordPress に連携プラグインを入れると「投稿者」でも使えます)');
+        return;
+      }
+      if (!okToDiscard('テンプレートから新しい記事を作る')) return;
+      setTplFrame(t);
+      // 枠 (先頭・末尾) は送るときに自動で付くので、編集画面には見本の本文だけを読み込む
+      const raw = (t.post.content && t.post.content.raw) || '';
+      loadIntoEditor({ html: frameEnabled() ? tplFrame.body + '\n' : raw, title: '', status: 'draft' }, true);
+      titleInput.value = '';
+      if (t.post.featured_media) {
+        try {
+          const m = await wpFetch(wpConf, `/wp/v2/media/${t.post.featured_media}?_fields=id,source_url`);
+          thumbnail = { url: m.source_url, mediaId: m.id, small: await makeSmall(m.source_url) };
+        } catch (e) {}
+      }
+      updateThumbButton();
+      saveMeta();
+      updateServerState();
+      titleInput.focus();
+      toast(`「${t.title}」から新しい記事を作りました`);
+    } catch (e) {
+      alert(`テンプレートを読み込めませんでした。\n\n${e.message}`);
+    } finally {
+      btn.disabled = false; btn.textContent = label;
+    }
+  }
+  $('btnNewTpl').addEventListener('click', newFromTemplate);
+
+  // WP連携の画面: テンプレートの設定と確認
+  $('tplCheck').addEventListener('click', async () => {
+    const conf = wpFormConf();
+    const st = $('tplStatus');
+    if (!conf.url || !conf.user || !conf.pass) { st.textContent = '先に接続の3項目を入力してください'; st.className = 'status err'; return; }
+    st.textContent = '探しています…'; st.className = 'status';
+    try {
+      const t = await findTemplate(conf, $('tplPrefix').value);
+      if (t && t.viaPlugin) {
+        // 連携プラグイン経由: テンプレート名は WordPress 側の設定が使われる
+        $('tplPrefix').value = t.prefix;
+        if (t.notFound) { st.textContent = `連携プラグインあり。ただし「${t.prefix}」で始まる投稿が見つかりません`; st.className = 'status err'; return; }
+        const i = t.info;
+        const parts = Object.entries(i.terms).map(([k, v]) => `${k}: ${v.join(', ')}`);
+        if (i.has_excerpt) parts.push('抜粋あり');
+        if (i.featured_media) parts.push('アイキャッチあり');
+        if (i.meta_count) parts.push(`カスタムフィールド ${i.meta_count}項目 (SEO設定なども含む)`);
+        const fr = splitTemplate(i.content);
+        parts.push(`\n枠の先頭: ${fr.head ? fr.head.replace(/\s+/g, ' ').slice(0, 120) : '(なし)'}` +
+          `\n枠の末尾: ${fr.foot ? fr.foot.replace(/\s+/g, ' ').slice(0, 160) + (fr.foot.length > 160 ? '…' : '') : '(なし)'}`);
+        st.textContent = `使うテンプレート: 「${t.title}」(${STATUS_JA[i.status] || i.status}・ID ${i.id})` +
+          (t.count > 1 ? ` ※候補 ${t.count}件のうち版番号が最大のもの` : '') +
+          `\n連携プラグイン ${i.plugin_version} 経由 (「投稿者」権限でも使えます)\n${parts.join(' / ')}`;
+        st.className = 'status ok';
+        return;
+      }
+      if (!t) { st.textContent = '見つかりません (タイトルの書き方、または権限を確認してください。連携プラグインを入れると「投稿者」でも使えます)'; st.className = 'status err'; return; }
+      const p = t.post;
+      const parts = [`カテゴリー ${(p.categories || []).length}件`, `タグ ${(p.tags || []).length}件`];
+      if (p.featured_media) parts.push('アイキャッチあり');
+      if (p.meta && Object.keys(p.meta).filter(k => k !== 'footnotes').length) parts.push(`カスタムフィールド ${Object.keys(p.meta).filter(k => k !== 'footnotes').length}項目`);
+      st.textContent = `使うテンプレート: 「${t.title}」(${STATUS_JA[p.status] || p.status}・ID ${p.id})` +
+        (t.count > 1 ? ` ※候補 ${t.count}件のうち版番号が最大のもの` : '') + `\n${parts.join(' / ')}`;
+      st.className = 'status ok';
+    } catch (e) { st.textContent = e.message; st.className = 'status err'; }
+  });
+
+  // 画像のURLだけを差し替える (アップロード中に編集した内容は消さない)
+  function replaceImageSrc(oldSrc, url) {
+    if (isVisualReady()) {
+      preview.contentDocument.querySelectorAll('img').forEach(i => {
+        if (i.getAttribute('src') === oldSrc) i.setAttribute('src', url);
+      });
+      syncFromVisual();
+    } else if (cm) {
+      let i;
+      while ((i = cm.getValue().indexOf(oldSrc)) >= 0) {
+        cm.replaceRange(url, cm.posFromIndex(i), cm.posFromIndex(i + oldSrc.length));
+      }
+    } else {
+      editor.set(editor.get().split(oldSrc).join(url));
+    }
+  }
+
+  // 仮置きの画像をまとめてアップロードし、URLに差し替える
+  const btnUploadAll = $('btnUploadAll');
+  function localImageSrcs() {
+    const doc = new DOMParser().parseFromString(currentHtml(), 'text/html');
+    const imgs = [...doc.querySelectorAll('img[src^="data:"]')];
+    return { imgs, srcs: [...new Set(imgs.map(i => i.getAttribute('src')))] };
+  }
+  // 仮置きの画像をすべてアップロードして差し替える。onStep(i, total) で進み具合を知らせる
+  async function uploadLocalImages(onStep) {
+    const { imgs, srcs } = localImageSrcs();
+    let ok = 0, lastErr = null;
+    for (const [i, src] of srcs.entries()) {
+      if (onStep) onStep(i + 1, srcs.length);
+      const img = imgs.find(el => el.getAttribute('src') === src);
+      try {
+        const blob = dataUrlToBlob(src);
+        const url = await wpUploadImage(blob, safeFileName('', blob.type), { alt: img.getAttribute('alt') || '' });
+        replaceImageSrc(src, url);
+        ok++;
+      } catch (e) {
+        lastErr = e;
+        if (e.fatal) break;
+      }
+    }
+    updateStats();
+    return { total: srcs.length, ok, lastErr };
+  }
+  async function uploadAllLocal() {
+    if (!wpReady()) { openWpDialog(); return; }
+    const n = localImageSrcs().srcs.length;
+    if (!n) return;
+    if (!confirm(`仮置きの画像 ${n} 件を WordPress のメディアにアップロードして、URLに差し替えます。`)) return;
+    btnUploadAll.disabled = true;
+    const r = await uploadLocalImages((i, total) => { btnUploadAll.textContent = `アップロード中… ${i}/${total}`; });
+    btnUploadAll.disabled = false;
+    updateStats();
+    if (r.lastErr) alert(`${r.ok} 件アップロードしました。${r.total - r.ok} 件は失敗しました。\n\n${r.lastErr.message}`);
+    else toast(`${r.ok} 件の画像をアップロードして差し替えました`);
+  }
+  btnUploadAll.addEventListener('click', uploadAllLocal);
+
+  // ---------- コードブロック ----------
+  const codeDialog = $('codeDialog'), codeLang = $('codeLang'), codeText = $('codeText');
+
+  function openCodeDialog(existingPre) {
+    dialogCtx = captureContext(existingPre);
+    if (existingPre) {
+      const code = existingPre.querySelector('code');
+      codeText.value = existingPre.textContent.replace(/\n$/, '');
+      const m = ((code && code.className) || '').match(/language-(\S+)/);
+      codeLang.value = m ? m[1] : '';
+    } else {
+      // 選択中の文字があれば、それをコードブロックに変換する
+      codeText.value = dialogCtx.selectedText;
+      dialogCtx.consumeSelection = !!dialogCtx.selectedText;
+      codeLang.value = '';
+    }
+    $('codeTitle').textContent = existingPre ? 'コードブロックを編集' : 'コードブロックを挿入';
+    $('codeOk').textContent = existingPre ? '更新' : '挿入';
+    codeDialog.showModal();
+    codeText.focus();
+  }
+
+  // Tab キーでインデントできるようにする
+  codeText.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || e.isComposing) return;
+    e.preventDefault();
+    codeText.setRangeText('  ', codeText.selectionStart, codeText.selectionEnd, 'end');
+  });
+
+  $('codeOk').addEventListener('click', () => {
+    const code = codeText.value.replace(/\s+$/, '');
+    if (!code) { toast('コードを入力してください'); codeText.focus(); return; }
+    const lang = codeLang.value.trim().toLowerCase().replace(/[^a-z0-9+#-]/g, '');
+    const cls = lang ? ` class="language-${lang}"` : '';
+    codeDialog.close();
+    insertHtml(`<pre class="wp-block-code"><code${cls}>${esc(code)}</code></pre>`, true, dialogCtx);
+  });
+  $('codeCancel').addEventListener('click', () => codeDialog.close());
+
+  // ---------- 動画 (YouTube / 動画ファイル) ----------
+  const videoDialog = $('videoDialog'), ytUrl = $('ytUrl'), ytThumb = $('ytThumb'), ytMsg = $('ytMsg'),
+    vUrl = $('vUrl'), vFileInput = $('vFileInput'), vDrop = $('vDrop'), vPreview = $('vPreview'),
+    vFileInfo = $('vFileInfo'), vCaption = $('vCaption'), vOk = $('vOk');
+  let vTab = 'youtube';
+  let vFile = null;        // アップロード待ちのPCの動画
+  let vPreviewUrl = null;  // vFile のプレビュー用URL
+  let videoXhr = null;     // アップロード中のリクエスト (キャンセル用)
+
+  function setVideoTab(t) {
+    vTab = t;
+    document.querySelectorAll('[data-vtab]').forEach(b => b.classList.toggle('active', b.dataset.vtab === t));
+    $('vYoutube').hidden = t !== 'youtube';
+    $('vFilePane').hidden = t !== 'file';
+    $('vNoWp').hidden = t !== 'file' || wpReady();
+    vDrop.classList.toggle('disabled', !wpReady());
+  }
+  document.querySelectorAll('[data-vtab]').forEach(b => b.addEventListener('click', () => setVideoTab(b.dataset.vtab)));
+
+  function refreshYt() {
+    const v = ytUrl.value.trim();
+    const id = youtubeId(v);
+    ytThumb.hidden = !id;
+    if (id) ytThumb.src = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+    ytMsg.textContent = v && !id ? 'YouTube の動画の URL ではないようです' : '';
+  }
+  ytUrl.addEventListener('input', refreshYt);
+
+  function setLocalVideo(file) {
+    if (vPreviewUrl) URL.revokeObjectURL(vPreviewUrl);
+    vFile = file;
+    vPreviewUrl = file ? URL.createObjectURL(file) : null;
+    refreshVideoPreview();
+  }
+  function refreshVideoPreview() {
+    const src = vUrl.value.trim() || vPreviewUrl;
+    vPreview.hidden = !src;
+    if (src && vPreview.getAttribute('src') !== src) vPreview.src = src;
+    if (vFile && !vUrl.value.trim()) {
+      const mb = vFile.size / 1048576;
+      vFileInfo.textContent = `${vFile.name} (${mb.toFixed(1)}MB) ― 「挿入」でWordPressにアップロードします` +
+        (mb > 100 ? '\n⚠ 100MBを超えています。サーバーの上限で失敗することがあります。長い動画はYouTubeがおすすめです' : '');
+    } else {
+      vFileInfo.textContent = '';
+    }
+  }
+  vUrl.addEventListener('input', refreshVideoPreview);
+
+  function pickVideo(file) {
+    if (!file) return;
+    if (!wpReady()) { toast('先に「WP連携」を設定してください'); return; }
+    if (!file.type.startsWith('video/')) { toast('動画ファイルを選んでください'); return; }
+    vUrl.value = '';
+    setLocalVideo(file);
+  }
+  vFileInput.addEventListener('change', () => { pickVideo(vFileInput.files[0]); vFileInput.value = ''; });
+  vDrop.addEventListener('click', (e) => { if (!wpReady()) { e.preventDefault(); toast('先に「WP連携」を設定してください'); } });
+  vDrop.addEventListener('dragover', (e) => { e.preventDefault(); vDrop.classList.add('over'); });
+  vDrop.addEventListener('dragleave', () => vDrop.classList.remove('over'));
+  vDrop.addEventListener('drop', (e) => { e.preventDefault(); vDrop.classList.remove('over'); pickVideo(e.dataTransfer.files[0]); });
+  $('vOpenWp').addEventListener('click', (e) => { e.preventDefault(); videoDialog.close(); openWpDialog(); });
+  // 自動再生はブラウザの決まりで「音なし」のときだけ動く
+  $('vAutoplay').addEventListener('change', () => { if ($('vAutoplay').checked) $('vLoop').checked = true; });
+
+  function openVideoDialog(existing) {
+    ytUrl.value = ''; vUrl.value = ''; vCaption.value = '';
+    $('vControls').checked = true; $('vAutoplay').checked = false; $('vLoop').checked = false; $('vWidth').value = '100%';
+    setLocalVideo(null);
+    let tab = 'youtube';
+    if (existing) {
+      const cap = existing.querySelector && existing.querySelector('figcaption');
+      if (cap) vCaption.value = cap.textContent.trim();
+      const video = existing.tagName === 'VIDEO' ? existing : existing.querySelector('video');
+      if (video) {
+        tab = 'file';
+        vUrl.value = video.getAttribute('src') || '';
+        $('vControls').checked = video.hasAttribute('controls');
+        $('vAutoplay').checked = video.hasAttribute('autoplay');
+        $('vLoop').checked = video.hasAttribute('loop');
+        const w = video.style.width;
+        if ([...$('vWidth').options].some(o => o.value === w)) $('vWidth').value = w;
+      } else {
+        const wrap = existing.querySelector('.wp-block-embed__wrapper');
+        ytUrl.value = wrap ? wrap.textContent.trim() : '';
+      }
+    }
+    dialogCtx = captureContext(existing);
+    $('videoTitle').textContent = existing ? '動画を編集' : '動画を挿入';
+    vOk.textContent = existing ? '更新' : '挿入';
+    setVideoTab(tab);
+    refreshYt();
+    refreshVideoPreview();
+    videoDialog.showModal();
+    (tab === 'youtube' ? ytUrl : vUrl).focus();
+  }
+
+  function wpRestUrl(path) {
+    const [p, q] = path.split('?');
+    return apiStyle[wpConf.url] === 'plain'
+      ? wpConf.url + '/?rest_route=' + p + (q ? '&' + q : '')
+      : wpConf.url + '/wp-json' + path;
+  }
+  // 動画は大きいので、進み具合がわかる XMLHttpRequest でアップロードする
+  async function wpUploadVideo(file, onProgress) {
+    if (!apiStyle[wpConf.url]) await wpFetch(wpConf, '/wp/v2/users/me'); // REST API の形を先に確認
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      videoXhr = xhr;
+      xhr.open('POST', wpRestUrl('/wp/v2/media'));
+      xhr.setRequestHeader('Authorization', 'Basic ' + b64utf8(wpConf.user + ':' + wpConf.pass.replace(/\s+/g, '')));
+      xhr.setRequestHeader('Content-Type', file.type || 'video/mp4');
+      xhr.setRequestHeader('Content-Disposition', `attachment; filename="${safeFileName(file.name, file.type)}"`);
+      xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+      xhr.onload = () => {
+        videoXhr = null;
+        let data = null;
+        try { data = JSON.parse(xhr.responseText); } catch (e) {}
+        if (xhr.status >= 200 && xhr.status < 300 && data && data.source_url) resolve(data.source_url);
+        else reject(new Error(wpErrorMessage(xhr.status, data) +
+          (xhr.status >= 400 && ![401, 403].includes(xhr.status) ? '\n(動画がサーバーのアップロード上限を超えている可能性があります)' : '')));
+      };
+      xhr.onerror = () => { videoXhr = null; reject(new Error('アップロード中に接続が切れました。ネットワークを確認してください。')); };
+      xhr.onabort = () => { videoXhr = null; reject(Object.assign(new Error('キャンセルしました'), { aborted: true })); };
+      xhr.send(file);
+    });
+  }
+
+  function buildYoutubeHtml(id, cap) {
+    // URLだけの行は WordPress が自動でプレーヤーに変換する (YouTube埋め込みブロックと同じ形)
+    return '<figure class="wp-block-embed is-type-video is-provider-youtube wp-block-embed-youtube wp-embed-aspect-16-9 wp-has-aspect-ratio">' +
+      `<div class="wp-block-embed__wrapper">\nhttps://www.youtube.com/watch?v=${id}\n</div>` +
+      (cap ? `<figcaption class="wp-element-caption">${esc(cap)}</figcaption>` : '') + '</figure>';
+  }
+  function buildVideoHtml(src, cap) {
+    const attrs = [];
+    if ($('vControls').checked) attrs.push('controls');
+    if ($('vAutoplay').checked) attrs.push('autoplay', 'muted', 'playsinline');
+    if ($('vLoop').checked) attrs.push('loop');
+    const w = $('vWidth').value;
+    return '<figure class="wp-block-video">' +
+      `<video src="${esc(src)}" ${attrs.join(' ')} preload="metadata" style="width:${w};max-width:100%;height:auto;"></video>` +
+      (cap ? `<figcaption class="wp-element-caption">${esc(cap)}</figcaption>` : '') + '</figure>';
+  }
+
+  vOk.addEventListener('click', async () => {
+    const cap = vCaption.value.trim();
+    if (vTab === 'youtube') {
+      const id = youtubeId(ytUrl.value);
+      if (!id) { toast('YouTube の動画の URL を入力してください'); ytUrl.focus(); return; }
+      videoDialog.close();
+      insertHtml(buildYoutubeHtml(id, cap), true, dialogCtx);
+      return;
+    }
+    let src = vUrl.value.trim();
+    if (!src && !vFile) { toast('動画の URL を入力するか、PCの動画を選んでください'); vUrl.focus(); return; }
+    if (!src && vFile) {
+      const label = vOk.textContent;
+      vOk.disabled = true;
+      try {
+        src = await wpUploadVideo(vFile, (r) => { vOk.textContent = `アップロード中… ${Math.round(r * 100)}%`; });
+        toast('動画をWordPressのメディアにアップロードしました');
+      } catch (e) {
+        if (!e.aborted) alert(e.message);
+        return;
+      } finally {
+        vOk.disabled = false;
+        vOk.textContent = label;
+      }
+    }
+    if ($('vAutoplay').checked && !$('vControls').checked && !$('vLoop').checked) $('vLoop').checked = true;
+    videoDialog.close();
+    insertHtml(buildVideoHtml(src, cap), true, dialogCtx);
+    setLocalVideo(null);
+  });
+  $('vCancel').addEventListener('click', () => {
+    if (videoXhr) { videoXhr.abort(); return; } // アップロード中ならまず中止
+    videoDialog.close();
+  });
+  videoDialog.addEventListener('close', () => { vPreview.pause(); });
+
+  document.querySelectorAll('[data-width]').forEach(btn => btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-width]').forEach(b => b.classList.toggle('active', b === btn));
+    preview.style.width = btn.dataset.width;
+    preview.classList.toggle('framed', btn.dataset.width !== '100%');
+  }));
+
+  // ---------- 統計・簡易チェック ----------
+  function updateStats() {
+    const html = editor.get();
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const text = (doc.body.textContent || '').replace(/\s+/g, '');
+    document.getElementById('statChars').textContent = `本文 ${text.length.toLocaleString()} 文字`;
+    document.getElementById('statHeads').textContent = `見出し ${doc.querySelectorAll('h2,h3,h4,h5,h6').length}`;
+    const imgs = doc.querySelectorAll('img');
+    document.getElementById('statImgs').textContent = `画像 ${imgs.length}`;
+    document.getElementById('statVideos').textContent =
+      `動画 ${doc.querySelectorAll('figure.wp-block-embed, video').length}`;
+    const warns = [];
+    if (doc.querySelector('h1')) warns.push('H1は記事タイトルと重複します');
+    const noAlt = [...imgs].filter(i => !i.getAttribute('alt')).length;
+    if (noAlt) warns.push(`alt未設定の画像 ${noAlt}件`);
+    const local = countLocalImages(doc);
+    if (local) warns.push(`仮置きの画像 ${local}件`);
+    const btn = document.getElementById('btnUploadAll');
+    btn.hidden = !local;
+    if (!btn.disabled) btn.textContent = wpConf && wpConf.url ? 'WordPressにまとめてアップロード' : 'WP連携を設定してアップロード';
+    document.getElementById('statWarn').textContent = warns.length ? '⚠ ' + warns.join(' / ') : '';
+  }
+
+  function countLocalImages(doc) {
+    return doc.querySelectorAll('img[src^="data:"]').length;
+  }
+
+  // HTML表示では、PC画像の長いデータを [仮画像] の札にたたんで見やすくする
+  function foldDataUris() {
+    if (!cm) return;
+    cm.operation(() => {
+      cm.getAllMarks().forEach(m => m.isDataUri && m.clear());
+      const v = cm.getValue();
+      const re = /data:image\/[a-z+.-]+;base64,[A-Za-z0-9+/=]+/g;
+      let m;
+      while ((m = re.exec(v))) {
+        if (m[0].length < 200) continue;
+        const tag = document.createElement('span');
+        tag.className = 'cm-datauri';
+        tag.textContent = `仮画像 ${Math.round(m[0].length * 0.75 / 1024)}KB`;
+        tag.title = 'PCから読み込んだ画像データです。WordPressにアップロードしてURLに差し替えてください。';
+        const mark = cm.markText(cm.posFromIndex(m.index), cm.posFromIndex(m.index + m[0].length),
+          { replacedWith: tag, atomic: true });
+        mark.isDataUri = true;
+      }
+    });
+  }
+
+  // ---------- 自動保存 ----------
+  const statSaved = document.getElementById('statSaved');
+  function saveDraft() {
+    try {
+      localStorage.setItem(STORAGE_KEY, editor.get());
+      statSaved.textContent = '下書きを自動保存しました ' + new Date().toLocaleTimeString('ja-JP');
+    } catch (e) {
+      statSaved.textContent = /quota/i.test(e.name + e.message)
+        ? '⚠ 自動保存できません (仮置きの画像が大きすぎます。「保存」でファイルに書き出してください)'
+        : '自動保存できません (ブラウザ設定を確認)';
+    }
+  }
+
+  let timer = null;
+  function scheduleUpdate(withPreview) {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (withPreview) renderPreview();
+      updateStats(); saveDraft(); foldDataUris(); updateServerState();
+    }, 250);
+  }
+  // ビジュアル編集からの書き戻し時はプレビューを作り直さない (カーソル位置が消えるため)
+  editor.onChange(() => { if (!syncingFromVisual) scheduleUpdate(true); });
+
+  // ビジュアル編集中の最新内容を確定してからHTMLを取り出す
+  function currentHtml() { syncFromVisual(); return editor.get(); }
+
+  // ---------- ファイル操作 ----------
+  const fileNameEl = document.getElementById('fileName');
+  let fileName = null;
+  function setFileName(n) {
+    fileName = n;
+    fileNameEl.textContent = n || '未保存の記事';
+    try { n ? localStorage.setItem(NAME_KEY, n) : localStorage.removeItem(NAME_KEY); } catch (e) {}
+  }
+
+  const fileInput = document.getElementById('fileInput');
+
+  // HTMLファイルの中身を編集画面に読み込む (ファイル選択・ドラッグ&ドロップ・デスクトップ版のメニュー共通)
+  function openHtmlText(name, text) {
+    if (!okToDiscard('ファイルを開く')) return;
+    const t = (text.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1];
+    // 完全なHTML文書なら <body> の中身を取り出す。<head> の <style> (デザイン) は消さずに本文の先頭に残す
+    const m = text.match(/<body[^>]*>([\s\S]*)<\/body>/i);
+    if (m) {
+      const head = (text.match(/<head[^>]*>([\s\S]*?)<\/head>/i) || [])[1] || '';
+      const styles = head.match(/<style[^>]*>[\s\S]*?<\/style>/gi) || [];
+      text = (styles.length ? styles.join('\n') + '\n' : '') + m[1].trim() + '\n';
+    }
+    // ファイルから開いた記事は、保存先では新しい記事として扱う
+    loadIntoEditor({ html: text, title: (t || name.replace(/\.[^.]+$/, '')).trim(), status: 'draft' }, false);
+    article = { id: null, updatedAt: null };
+    savedHash = null;
+    saveMeta();
+    updateServerState();
+    setFileName(name);
+    toast(`${name} を開きました`);
+  }
+  async function openFilePicker() {
+    if (!desktop) { fileInput.click(); return; }
+    const f = await desktop.openHtml();
+    if (f) openHtmlText(f.name, f.text);
+  }
+  document.getElementById('btnOpen').addEventListener('click', openFilePicker);
+  fileInput.addEventListener('change', async () => {
+    const f = fileInput.files[0];
+    fileInput.value = '';
+    if (f) openHtmlText(f.name, await f.text());
+  });
+  // HTMLファイルを画面にドラッグ&ドロップしても開ける
+  document.addEventListener('dragover', (e) => {
+    if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault();
+  });
+  document.addEventListener('drop', async (e) => {
+    const f = e.dataTransfer && [...e.dataTransfer.files].find(x => /\.html?$/i.test(x.name));
+    if (!f || e.target.closest('dialog')) return;
+    e.preventDefault();
+    openHtmlText(f.name, await f.text());
+  });
+
+  async function saveFile() {
+    const name = fileName || `article-${new Date().toISOString().slice(0, 10)}.html`;
+    if (desktop) {
+      const r = await desktop.saveHtml(currentHtml(), name);
+      if (r) { setFileName(r.name); toast(`${r.name} を保存しました`); }
+      return;
+    }
+    const blob = new Blob([currentHtml()],{ type: 'text/html;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    setFileName(name);
+    toast(`${name} を保存しました`);
+  }
+  document.getElementById('btnSave').addEventListener('click', saveFile);
+
+  document.getElementById('btnNew').addEventListener('click', () => {
+    if (isDirty() && currentHtml().trim()) {
+      if (!confirm('サーバーに保存していない変更があります。\n内容を消して新しい記事を始めますか？')) return;
+    } else if (currentHtml().trim() && !confirm('新しい記事を始めますか？')) return;
+    loadIntoEditor({ html: '', title: '', status: 'draft' }, true);
+    titleInput.value = '';
+    saveMeta();
+    titleInput.focus();
+  });
+
+  // ---------- コピー ----------
+  async function copy(text, msg) {
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); ta.remove();
+    }
+    toast(msg);
+  }
+  // 仮置きの画像が残っていたら、コピー前に確認する
+  function okToCopy(html) {
+    const n = countLocalImages(new DOMParser().parseFromString(html, 'text/html'));
+    return !n || confirm(`仮置きの画像 (PCから読み込んだ画像) が ${n} 件残っています。\n` +
+      'このまま貼り付けると記事が重くなったり、画像が表示されないことがあります。\n' +
+      '先にWordPressにアップロードしてURLを差し替えるのがおすすめです。\n\nこのままコピーしますか？');
+  }
+  document.getElementById('btnCopy').addEventListener('click', () => {
+    const html = currentHtml();
+    if (okToCopy(html)) copy(html, 'HTMLをコピーしました (WordPressのコードエディターに貼り付け)');
+  });
+  document.getElementById('btnCopyEl').addEventListener('click', () => {
+    const html = currentHtml();
+    if (okToCopy(html)) copy(wrapForWp(html) + '\n', 'Elementor 用にコピーしました (テキストエディターを「テキスト」にして貼り付け)');
+  });
+  document.getElementById('btnCopyBlock').addEventListener('click', () => {
+    const html = currentHtml();
+    if (okToCopy(html)) copy(`<!-- wp:html -->\n${html.trim()}\n<!-- /wp:html -->\n`,
+      'カスタムHTMLブロック形式でコピーしました (コードエディターに貼り付け)');
+  });
+
+  // ---------- 記事アーカイブ (サーバー保存・一覧) ----------
+  const ARTICLE_KEY = 'wp-html-editor:article';
+  const AUTHOR_KEY = 'wp-html-editor:author';
+  const STATUS_LABEL = { draft: '下書き', review: '確認待ち', published: '公開済み' };
+  const titleInput = $('articleTitle'), statusSel = $('articleStatus'), serverState = $('serverState'),
+    btnServerSave = $('btnServerSave');
+  let article = { id: null, updatedAt: null }; // 編集中の記事がサーバーのどれか
+  let savedHash = null;                         // サーバーに保存した時点の内容 (変更の有無の判定用)
+  let thumbnail = null;                         // サムネイル (アイキャッチ画像) { url, mediaId, small }
+  let wpPost = null;                            // WordPress に送信した下書き { site, id, link }
+
+  function hashOf(s) {
+    let h = 5381;
+    for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+    return s.length + ':' + h.toString(36);
+  }
+  const stateHash = () => hashOf(titleInput.value.trim() + '\u0000' + statusSel.value + '\u0000' +
+    (thumbnail ? thumbnail.url : '') + '\u0000' + editor.get());
+  const isDirty = () => savedHash !== stateHash();
+
+  function fmtDate(iso) {
+    if (!iso) return '';
+    const d = new Date(iso), now = new Date();
+    const opt = { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' };
+    if (d.getFullYear() !== now.getFullYear()) opt.year = 'numeric';
+    return d.toLocaleString('ja-JP', opt);
+  }
+
+  function saveMeta() {
+    try {
+      localStorage.setItem(ARTICLE_KEY, JSON.stringify({
+        id: article.id, updatedAt: article.updatedAt, title: titleInput.value, status: statusSel.value, savedHash, thumbnail, wpPost,
+      }));
+    } catch (e) {}
+  }
+  function updateServerState() {
+    const dirty = isDirty();
+    if (desktop) desktop.setDirty(dirty && !!editor.get().trim()); // 閉じるときの確認用
+    if (!article.id) {
+      serverState.textContent = `${storeName()}に未保存`;
+      serverState.className = 'server-state warn';
+    } else if (dirty) {
+      serverState.textContent = '● 未保存の変更あり';
+      serverState.className = 'server-state warn';
+    } else {
+      serverState.textContent = `✓ 保存済み ${fmtDate(article.updatedAt)}`;
+      serverState.className = 'server-state ok';
+    }
+  }
+  titleInput.addEventListener('input', () => {
+    saveMeta(); updateServerState();
+    // プレビューのタイトル帯 (テンプレートの枠) にもタイトルを反映
+    const code = preview.contentDocument && preview.contentDocument.querySelector('.tpl-frame.head .tpl-frame-code');
+    if (code && tplFrame) code.textContent = headWithTitle(tplFrame.head, titleInput.value.trim() || '(記事タイトル)');
+  });
+  statusSel.addEventListener('change', () => { saveMeta(); updateServerState(); });
+
+  function getAuthor(forceAsk) {
+    let name = '';
+    try { name = localStorage.getItem(AUTHOR_KEY) || ''; } catch (e) {}
+    if (!name || forceAsk) {
+      const v = prompt('あなたの名前を入力してください (記事一覧に「作成者」「更新者」として表示されます)', name);
+      if (v === null) return forceAsk ? name : '';
+      name = v.trim();
+      if (name) try { localStorage.setItem(AUTHOR_KEY, name); } catch (e) {}
+    }
+    return name;
+  }
+
+  async function api(path, opts = {}) {
+    if (location.protocol === 'file:') throw new Error('サーバーの機能は、社内サーバーのURLから開いたときだけ使えます。');
+    let res;
+    try {
+      res = await fetch('/api' + path, {
+        ...opts,
+        headers: opts.body ? { 'Content-Type': 'application/json' } : {},
+        body: opts.body ? JSON.stringify(opts.body) : undefined,
+      });
+    } catch (e) { throw new Error('サーバーに接続できませんでした。ネットワークを確認してください。'); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(data.error || `サーバーエラー (${res.status})`), { status: res.status, data });
+    return data;
+  }
+
+  async function saveToServer(opts = {}) {
+    const html = currentHtml();
+    if (!titleInput.value.trim()) {
+      const t = prompt('記事のタイトルを入力してください');
+      if (!t || !t.trim()) { titleInput.focus(); return; }
+      titleInput.value = t.trim();
+    }
+    const author = getAuthor();
+    if (!author) return;
+    const isUpdate = article.id && !opts.asNew;
+    const body = { title: titleInput.value.trim(), html, status: statusSel.value, author, thumbnail, wpPost };
+    if (isUpdate) { body.baseUpdatedAt = article.updatedAt; body.force = !!opts.force; }
+
+    btnServerSave.disabled = true;
+    btnServerSave.textContent = '保存中…';
+    try {
+      const a = await api(isUpdate ? `/articles/${article.id}` : '/articles', { method: isUpdate ? 'PUT' : 'POST', body });
+      article = { id: a.id, updatedAt: a.updatedAt };
+      savedHash = stateHash();
+      saveMeta();
+      setFileName(null);
+      toast(isUpdate ? `${storeName()}に保存しました` : `${storeName()}に新しい記事として保存しました`);
+    } catch (e) {
+      if (e.status === 409) {
+        const c = e.data.current;
+        if (confirm(`この記事は ${c.updatedBy} さんが ${fmtDate(c.updatedAt)} に更新しています。\n\n` +
+          'OK: あなたの内容で上書きする\nキャンセル: 上書きしない')) return saveToServer({ force: true });
+        if (confirm('あなたの内容を、別の記事 (コピー) として保存しますか？')) {
+          titleInput.value = titleInput.value.trim() + ' (コピー)';
+          return saveToServer({ asNew: true });
+        }
+      } else if (e.status === 404 && isUpdate) {
+        if (confirm('この記事はサーバーから削除されています。新しい記事として保存しますか？')) return saveToServer({ asNew: true });
+      } else {
+        alert(e.message);
+      }
+    } finally {
+      btnServerSave.disabled = false;
+      btnServerSave.textContent = `${storeName()}に保存`;
+      updateServerState();
+    }
+  }
+  btnServerSave.addEventListener('click', () => saveToServer());
+
+  // 編集中の内容を捨ててよいか確認する
+  function okToDiscard(action) {
+    if (!isDirty() || !currentHtml().trim()) return true;
+    return confirm(`サーバーに保存していない変更があります。\n${action}と、その変更は消えます。よろしいですか？`);
+  }
+
+  function loadIntoEditor(a, asCopy) {
+    editor.set(a.html || '');
+    titleInput.value = asCopy ? `${a.title} (コピー)` : a.title;
+    statusSel.value = asCopy ? 'draft' : a.status;
+    thumbnail = a.thumbnail || null;
+    wpPost = asCopy ? null : (a.wpPost || null); // 複製は別の投稿として送る
+    updateThumbButton();
+    updateWpPostUi();
+    article = asCopy ? { id: null, updatedAt: null } : { id: a.id, updatedAt: a.updatedAt };
+    savedHash = asCopy ? null : stateHash();
+    setFileName(null);
+    saveMeta();
+    updateServerState();
+  }
+
+  // ----- サムネイル (アイキャッチ画像) -----
+  const thumbDialog = $('thumbDialog'), thPreview = $('thPreview'), thUrl = $('thUrl'), thFile = $('thFile'),
+    thDrop = $('thDrop'), thInfo = $('thInfo'), thGrid = $('thGrid');
+  let thDraft = null;      // ダイアログで選択中の画像 { url, mediaId, small, name }
+
+  function updateThumbButton() {
+    const mini = $('thumbMini');
+    mini.hidden = !thumbnail;
+    if (thumbnail) mini.src = thumbnail.small || thumbnail.url;
+    $('thumbLabel').textContent = thumbnail ? 'サムネイル' : 'サムネイル未設定';
+    $('btnThumb').classList.toggle('unset', !thumbnail);
+    $('btnThumb').classList.toggle('local', !!(thumbnail && thumbnail.url.startsWith('data:')));
+  }
+
+  // 一覧表示用の小さな画像 (320×180) を作る。ほかのサイトの画像は作れないことがある (その場合は null)
+  function makeSmall(src) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      if (!src.startsWith('data:')) img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        try {
+          const c = document.createElement('canvas');
+          c.width = 320; c.height = 180;
+          const s = Math.max(320 / img.naturalWidth, 180 / img.naturalHeight);
+          const w = img.naturalWidth * s, h = img.naturalHeight * s;
+          c.getContext('2d').drawImage(img, (320 - w) / 2, (180 - h) / 2, w, h);
+          resolve(c.toDataURL('image/jpeg', 0.75));
+        } catch (e) { resolve(null); }
+      };
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+
+  function refreshThumbDialog() {
+    const src = thDraft && thDraft.url;
+    thPreview.hidden = !src;
+    $('thEmpty').hidden = !!src;
+    if (src && thPreview.getAttribute('src') !== src) { thInfo.textContent = ''; thPreview.src = src; }
+    if (!src) thInfo.textContent = '';
+    const isLocal = !!(src && src.startsWith('data:'));
+    $('thUploadRow').hidden = !(isLocal && wpReady());
+    $('thLocalNote').hidden = !isLocal || (wpReady() && $('thUpload').checked);
+    // WordPress でアイキャッチに設定する手順 (WordPress 上の画像のとき)
+    const onWp = !!(src && /^https?:\/\//.test(src));
+    $('thWpBox').hidden = !onWp;
+    if (onWp) {
+      $('thFileName').textContent = decodeURIComponent(src.split('/').pop().split('?')[0]);
+      const link = $('thOpenWp');
+      link.hidden = !(thDraft.mediaId && wpConf && wpConf.url);
+      if (!link.hidden) link.href = `${wpConf.url}/wp-admin/post.php?post=${thDraft.mediaId}&action=edit`;
+    }
+    $('thRemove').disabled = !thumbnail && !thDraft;
+    thGrid.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.src === src));
+  }
+  // 大きさの確認 (SNSで共有されるときは 1200×630 前後が一般的)
+  thPreview.addEventListener('load', () => {
+    const w = thPreview.naturalWidth, h = thPreview.naturalHeight;
+    const tips = [];
+    if (w < 1200) tips.push('幅が小さめです (1200px 以上がおすすめ)');
+    const r = w / h;
+    if (r < 1.3 || r > 2.1) tips.push('横長 (16:9 や 1.91:1) でない画像は、一覧やSNSで上下左右が切れることがあります');
+    thInfo.textContent = `${w}×${h}px` + (tips.length ? '　⚠ ' + tips.join(' / ') : '　✓ サイズは問題ありません');
+    thInfo.className = 'status ' + (tips.length ? 'warn' : 'ok');
+  });
+  thPreview.addEventListener('error', () => { thInfo.textContent = '画像を読み込めません。URLを確認してください'; thInfo.className = 'status err'; });
+
+  function openThumbDialog() {
+    thDraft = thumbnail ? { ...thumbnail } : null;
+    thUrl.value = thumbnail && /^https?:\/\//.test(thumbnail.url) ? thumbnail.url : '';
+    $('thUpload').checked = true;
+    // 記事内の画像を候補として並べる
+    const doc = new DOMParser().parseFromString(currentHtml(), 'text/html');
+    const srcs = [...new Set([...doc.querySelectorAll('img')].map(i => i.getAttribute('src')).filter(Boolean))];
+    thGrid.innerHTML = '';
+    for (const s of srcs.slice(0, 24)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.src = s;
+      b.title = '記事内の画像をサムネイルにする';
+      const im = document.createElement('img');
+      im.src = s; im.alt = ''; im.loading = 'lazy';
+      b.appendChild(im);
+      thGrid.appendChild(b);
+    }
+    $('thFromArticle').hidden = !srcs.length;
+    refreshThumbDialog();
+    thumbDialog.showModal();
+  }
+
+  thGrid.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const s = b.dataset.src;
+    thDraft = { url: s, mediaId: null, small: null, name: 'thumbnail' };
+    thUrl.value = /^https?:\/\//.test(s) ? s : '';
+    refreshThumbDialog();
+  });
+  thUrl.addEventListener('input', () => {
+    const v = thUrl.value.trim();
+    thDraft = v ? { url: v, mediaId: null, small: null } : null;
+    refreshThumbDialog();
+  });
+  async function loadThumbFile(file) {
+    if (!file || !file.type.startsWith('image/')) { toast('画像ファイルを選んでください'); return; }
+    try {
+      thDraft = { url: await compressImage(file), mediaId: null, small: null, name: file.name };
+      thUrl.value = '';
+      refreshThumbDialog();
+    } catch (e) { toast('画像を読み込めませんでした'); }
+  }
+  thFile.addEventListener('change', () => { loadThumbFile(thFile.files[0]); thFile.value = ''; });
+  thDrop.addEventListener('dragover', (e) => { e.preventDefault(); thDrop.classList.add('over'); });
+  thDrop.addEventListener('dragleave', () => thDrop.classList.remove('over'));
+  thDrop.addEventListener('drop', (e) => { e.preventDefault(); thDrop.classList.remove('over'); loadThumbFile(e.dataTransfer.files[0]); });
+  thumbDialog.addEventListener('paste', (e) => {
+    const f = [...(e.clipboardData ? e.clipboardData.files : [])].find(f => f.type.startsWith('image/'));
+    if (f) { e.preventDefault(); loadThumbFile(f); }
+  });
+  $('thUpload').addEventListener('change', refreshThumbDialog);
+
+  $('thOk').addEventListener('click', async () => {
+    let t = thDraft;
+    if (t && t.url.startsWith('data:') && wpReady() && $('thUpload').checked) {
+      const btn = $('thOk');
+      btn.disabled = true;
+      btn.textContent = 'アップロード中…';
+      try {
+        const blob = dataUrlToBlob(t.url);
+        // メディアライブラリで探しやすいよう、英数字のファイル名でなければ thumbnail-日時 にする
+        const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+        const base = /^[\w.-]+$/.test(t.name || '') ? t.name : `thumbnail-${stamp}`;
+        const media = await wpUploadMedia(blob, safeFileName(base, blob.type),
+          { alt: titleInput.value.trim() });
+        t = { url: media.source_url, mediaId: media.id, small: await makeSmall(t.url) };
+        toast('サムネイルをWordPressのメディアにアップロードしました');
+      } catch (e) {
+        alert(e.message + '\n\n「WordPressへアップロードする」のチェックを外すと、仮置きで設定できます。');
+        return;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '決定';
+      }
+    }
+    if (t && !t.small) t = { ...t, small: await makeSmall(t.url) };
+    thumbnail = t ? { url: t.url, mediaId: t.mediaId || null, small: t.small || null } : null;
+    thumbDialog.close();
+    updateThumbButton();
+    saveMeta();
+    updateServerState();
+  });
+  $('thRemove').addEventListener('click', () => { thDraft = null; thUrl.value = ''; refreshThumbDialog(); $('thRemove').disabled = false; });
+  $('thCancel').addEventListener('click', () => thumbDialog.close());
+  $('thCopyName').addEventListener('click', () => copy($('thFileName').textContent, 'ファイル名をコピーしました'));
+  $('thCopyUrl').addEventListener('click', () => copy(thDraft ? thDraft.url : '', 'URLをコピーしました'));
+  $('btnThumb').addEventListener('click', openThumbDialog);
+
+  // ----- WordPress へ下書き送信 -----
+  const btnSendWp = $('btnSendWp');
+  const wpEditUrl = (p) => `${p.site}/wp-admin/post.php?post=${p.id}&action=edit`;
+  const sentToThisSite = () => !!(wpPost && wpConf && wpPost.site === wpConf.url);
+
+  function updateWpPostUi() {
+    btnSendWp.textContent = sentToThisSite() ? 'WPの下書きを更新' : 'WPに下書き送信';
+    btnSendWp.title = sentToThisSite()
+      ? `WordPress の投稿 (ID ${wpPost.id}) をこの内容で更新します`
+      : 'この記事を WordPress に下書きとして送信します (アイキャッチ画像も設定)';
+  }
+
+  // URL からメディアIDを探す (サムネイルを URL で指定した場合など)
+  async function findMediaIdByUrl(url) {
+    const file = decodeURIComponent(url.split('/').pop().split('?')[0]);
+    const name = file.replace(/\.[^.]+$/, '').replace(/-(\d+x\d+|scaled)$/, '');
+    try {
+      const items = await wpFetch(wpConf, `/wp/v2/media?search=${encodeURIComponent(name)}&per_page=50&_fields=id,source_url`);
+      const base = (u) => u.replace(/-(\d+x\d+|scaled)(?=\.[^.]+$)/, '');
+      const hit = items.find(m => m.source_url === url) || items.find(m => base(m.source_url) === base(url));
+      return hit ? hit.id : null;
+    } catch (e) { return null; }
+  }
+
+  async function sendDraft() {
+    if (!wpReady()) { toast('先に「WP連携」を設定してください'); openWpDialog(); return; }
+    if (!titleInput.value.trim()) {
+      const t = prompt('記事のタイトルを入力してください (WordPress の投稿タイトルになります)');
+      if (!t || !t.trim()) { titleInput.focus(); return; }
+      titleInput.value = t.trim();
+      saveMeta();
+    }
+    const label = btnSendWp.textContent;
+    const busy = (msg) => { btnSendWp.disabled = true; btnSendWp.textContent = msg; };
+    const notes = [];
+    try {
+      // 1) 送信先の投稿の状態を確認 (送信済みなら同じ投稿を更新する)
+      let existing = null;
+      if (sentToThisSite()) {
+        busy('確認中…');
+        try {
+          existing = await wpFetch(wpConf, `/wp/v2/posts/${wpPost.id}?context=edit&_fields=id,status,link,content`);
+          if (existing.status === 'trash') existing = null;
+        } catch (e) {
+          if (e.status !== 404 && e.status !== 410) throw e;
+          existing = null; // 削除済み → 新しく作る
+        }
+        if (!existing && !confirm('前に送信した WordPress の投稿が見つかりません (削除された可能性があります)。\n新しい下書きとして送信しますか？')) return;
+        if (existing && existing.status === 'publish' &&
+          !confirm('この投稿は WordPress で「公開」されています。\n送信すると公開中の記事の内容が書き換わります。続けますか？')) return;
+      }
+      const verb = existing ? '更新' : '送信';
+      // 2) 仮置きの画像を先にアップロード
+      const nLocal = localImageSrcs().srcs.length;
+      if (nLocal) {
+        if (!confirm(`仮置きの画像が ${nLocal} 件あります。WordPress にアップロードしてから${verb}します。`)) return;
+        const r = await uploadLocalImages((i, total) => busy(`画像をアップロード中… ${i}/${total}`));
+        if (r.lastErr) { alert(`画像のアップロードに失敗したため、${verb}を中止しました。\n\n${r.lastErr.message}`); return; }
+      }
+      // 3) アイキャッチ画像 (サムネイル)
+      let featured = 0;
+      if (thumbnail) {
+        if (thumbnail.url.startsWith('data:')) {
+          busy('サムネイルをアップロード中…');
+          const blob = dataUrlToBlob(thumbnail.url);
+          const media = await wpUploadMedia(blob, safeFileName(`thumbnail-${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}`, blob.type),
+            { alt: titleInput.value.trim() });
+          thumbnail = { url: media.source_url, mediaId: media.id, small: thumbnail.small };
+          updateThumbButton();
+        } else if (!thumbnail.mediaId) {
+          busy('サムネイルを確認中…');
+          const id = await findMediaIdByUrl(thumbnail.url);
+          if (id) thumbnail = { ...thumbnail, mediaId: id };
+        }
+        // メディアライブラリにある画像だけがアイキャッチにできる (ほかのサイトの画像は不可)
+        if (thumbnail.mediaId) featured = thumbnail.mediaId;
+        else notes.push('サムネイルが WordPress のメディアに見つからなかったため、アイキャッチ画像は設定していません');
+      } else {
+        notes.push('サムネイルが未設定のため、アイキャッチ画像は設定していません');
+      }
+      // 4) テンプレート
+      // 本文: <style> を記事の中だけに効くようにして <div class="my-custom-style"> で囲む (設定でオフにできる)
+      const bodyHtml = scopeEnabled() ? wrapForWp(currentHtml()) : currentHtml().trim();
+      const body = { title: titleInput.value.trim(), content: bodyHtml };
+      let applyViaPlugin = false;
+      let tpl = null, tplErr = null;
+      if (tplConf.prefix && (frameEnabled() || (!existing && tplConf.apply))) {
+        busy('テンプレートを確認中…');
+        try { tpl = await findTemplate(); } catch (e) { tplErr = e; }
+        if (tpl && !tpl.notFound) setTplFrame(tpl);
+      }
+      // 4-1) 本文をテンプレートの枠 (先頭・末尾のショートコード) に入れる
+      if (frameEnabled()) {
+        const replaced = existing && existing.content && replaceBodyIn(existing.content.raw || '', bodyHtml, body.title);
+        if (replaced) {
+          body.content = replaced; // WordPress 側で枠に書き足した内容はそのまま
+        } else if (tplFrame && (tplFrame.head || tplFrame.foot)) {
+          body.content = framedContent(bodyHtml, tplFrame, body.title);
+          if (existing) notes.push('テンプレートの枠を付けて送り直しました');
+        } else if (!tpl || tpl.notFound) {
+          notes.push('テンプレートの枠が読めなかったため、本文だけを送りました');
+        }
+      }
+      // 4-2) カテゴリーなどの設定 (新しく作るときだけ。更新のときは WordPress 側で変えた設定を上書きしない)
+      if (!existing && tplConf.apply && tplConf.prefix) {
+        try {
+          if (tplErr) throw tplErr;
+          const t = tpl;
+          if (t && t.viaPlugin && !t.notFound) {
+            applyViaPlugin = true; // 投稿を作ったあと、プラグインで設定を写す
+          } else if (t && !t.notFound) {
+            const { fields, carried } = await templateFields(t.post);
+            Object.assign(body, fields);
+            if (!featured && t.post.featured_media) { featured = t.post.featured_media; carried.push('アイキャッチ画像'); }
+            notes.unshift(`テンプレート「${t.title}」から引き継ぎ: ${carried.length ? carried.join('・') : '(引き継ぐ設定なし)'}`);
+            if (carried.includes('アイキャッチ画像')) {
+              const i = notes.findIndex(n => n.startsWith('サムネイルが未設定'));
+              if (i >= 0) notes.splice(i, 1);
+            }
+          } else {
+            notes.push(`テンプレート「${t && t.prefix ? t.prefix : tplConf.prefix}」が見つからなかったため、カテゴリーなどは設定していません (権限で見えない場合もあります)`);
+          }
+        } catch (e) {
+          notes.push(`テンプレートを読み込めなかったため、カテゴリーなどは設定していません: ${e.message}`);
+        }
+      }
+      // 5) 投稿を作成 / 更新
+      busy(`${verb}中…`);
+      if (featured || existing) body.featured_media = featured; // 外した場合も反映
+      if (!existing) body.status = 'draft';
+      const send = () => wpFetch(wpConf, existing ? `/wp/v2/posts/${existing.id}` : '/wp/v2/posts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      let post;
+      try {
+        post = await send();
+      } catch (e) {
+        // カスタムフィールドが受け付けられないときは、それだけ外して作り直す
+        if (e.status !== 400 || !(body.meta || body.acf)) throw e;
+        delete body.meta; delete body.acf;
+        notes.push(`カスタムフィールドは WordPress に受け付けられなかったため、引き継いでいません (${e.message})`);
+        post = await send();
+      }
+      if (applyViaPlugin) {
+        busy('テンプレートの設定を反映中…');
+        try {
+          const r = await wpFetch(wpConf, '/wp-html-editor/v1/apply', {
+            // 本文はプラグインに直接渡す (WordPress の本文欄を通すと、権限によって <style> が消されるため)
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ post_id: post.id, body: bodyHtml }),
+          });
+          notes.unshift(`テンプレート「${r.template}」から引き継ぎ: ${r.copied.length ? r.copied.join('・') : '(引き継ぐ設定なし)'}`);
+          if (r.copied.includes('アイキャッチ画像')) {
+            const i = notes.findIndex(n => n.startsWith('サムネイルが未設定'));
+            if (i >= 0) notes.splice(i, 1);
+          }
+        } catch (e) {
+          notes.push(`テンプレートの設定を引き継げませんでした: ${e.message}`);
+        }
+      }
+      // 送り直したとき: Elementor で作られた投稿は、表示に使われる Elementor 側の本文も合わせる (連携プラグイン)
+      if (existing) {
+        try {
+          const r = await wpFetch(wpConf, '/wp-html-editor/v1/sync', {
+            // 本文はプラグインに直接渡す (WordPress の本文欄を通すと、権限によって <style> が消されるため)
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ post_id: post.id, body: bodyHtml }),
+          });
+          if (r.result === 'synced') notes.push('Elementor のレイアウト内の本文も更新しました');
+          else if (r.result === 'no_body_widget') notes.push('⚠ Elementor のレイアウト内に本文の場所が見つからず、表示が更新されていない可能性があります');
+        } catch (e) {
+          if (e.status !== 404) notes.push(`Elementor 側の本文を更新できませんでした: ${e.message}`);
+        }
+      }
+      wpPost = { site: wpConf.url, id: post.id, link: post.link || '' };
+      saveMeta();
+      updateWpPostUi();
+      showWpResult(post, verb, notes);
+      // 送信した投稿を後から更新できるよう、社内サーバーにも保存しておく
+      if (location.protocol !== 'file:') await saveToServer();
+    } catch (e) {
+      alert(`WordPress への送信に失敗しました。\n\n${e.message}` +
+        (/権限/.test(e.message) ? '\n(投稿の作成には「投稿者」以上の権限が必要です)' : ''));
+    } finally {
+      btnSendWp.disabled = false;
+      btnSendWp.textContent = label;
+      updateWpPostUi();
+    }
+  }
+  btnSendWp.addEventListener('click', sendDraft);
+
+  function showWpResult(post, verb, notes) {
+    const status = { draft: '下書き', publish: '公開中', pending: 'レビュー待ち', future: '予約済み', private: '非公開' }[post.status] || post.status;
+    $('wrTitle').textContent = verb === '更新' ? 'WordPress の投稿を更新しました' : 'WordPress に下書きとして送信しました';
+    $('wrMsg').textContent = `「${titleInput.value.trim()}」(投稿ID ${post.id}・${status})`;
+    $('wrNotes').textContent = notes.join('\n');
+    $('wrNotes').hidden = !notes.length;
+    $('wrEdit').href = wpEditUrl(wpPost);
+    $('wrPreview').href = post.status === 'publish' ? post.link : `${wpPost.site}/?p=${post.id}&preview=true`;
+    $('wpResultDialog').showModal();
+  }
+  $('wrClose').addEventListener('click', () => $('wpResultDialog').close());
+
+  // ----- 記事一覧ダイアログ -----
+  const listDialog = $('listDialog'), listQuery = $('listQuery'), listStatus = $('listStatus'),
+    listBody = $('listTable').querySelector('tbody'), lpFrame = $('lpFrame');
+  let listItems = [], selected = null, listTimer = null;
+
+  function previewDoc(html) {
+    return `<!doctype html><html><head><meta charset="utf-8"><style>${ARTICLE_CSS}${MEDIA_CSS}</style></head><body>${(html || '').replace(/<!--more-->/g, MORE_HTML)}</body></html>`;
+  }
+
+  async function loadList() {
+    const qs = new URLSearchParams();
+    if (listQuery.value.trim()) qs.set('q', listQuery.value.trim());
+    if (listStatus.value) qs.set('status', listStatus.value);
+    try {
+      listItems = await api('/articles?' + qs);
+      $('listError').hidden = true;
+    } catch (e) {
+      listItems = [];
+      $('listError').textContent = e.message;
+      $('listError').hidden = false;
+    }
+    renderList();
+  }
+
+  function renderList() {
+    listBody.innerHTML = '';
+    for (const a of listItems) {
+      const tr = document.createElement('tr');
+      tr.dataset.id = a.id;
+      if (selected && selected.id === a.id) tr.classList.add('selected');
+      const editing = a.id === article.id ? '<span class="editing">編集中</span>' : '';
+      tr.innerHTML = `<td class="th">${a.thumb ? `<img src="${esc(a.thumb)}" alt="" loading="lazy">` : '<span class="no-thumb"></span>'}</td>` +
+        `<td class="t">${esc(a.title)}${editing}</td>` +
+        `<td><span class="badge ${a.status}">${STATUS_LABEL[a.status] || a.status}</span>` +
+        `${a.wpPostId ? '<div><span class="badge wp" title="WordPressに下書き送信済み">WP送信済</span></div>' : ''}</td>` +
+        `<td>${esc(a.author)}${a.updatedBy && a.updatedBy !== a.author ? `<div class="sub">更新: ${esc(a.updatedBy)}</div>` : ''}</td>` +
+        `<td class="nowrap">${fmtDate(a.updatedAt)}</td><td class="num">${(a.chars || 0).toLocaleString()}</td>`;
+      listBody.appendChild(tr);
+    }
+    $('listEmpty').hidden = listItems.length > 0 || !$('listError').hidden;
+    $('listCount').textContent = `${listItems.length} 件`;
+  }
+
+  async function selectArticle(id) {
+    try {
+      selected = await api('/articles/' + id);
+    } catch (e) { alert(e.message); loadList(); return; }
+    listBody.querySelectorAll('tr').forEach(tr => tr.classList.toggle('selected', tr.dataset.id === id));
+    $('lpTitle').textContent = selected.title;
+    const t = selected.thumbnail;
+    $('lpThumb').hidden = !t;
+    if (t) $('lpThumb').src = t.url;
+    $('lpMeta').textContent = `${STATUS_LABEL[selected.status]} ・ 作成 ${selected.author} ${fmtDate(selected.createdAt)} ・ 更新 ${selected.updatedBy} ${fmtDate(selected.updatedAt)}`;
+    ['lpOpen', 'lpDup', 'lpDelete'].forEach(b => $(b).disabled = false);
+    lpFrame.onload = () => decoratePreview(lpFrame.contentDocument);
+    lpFrame.srcdoc = previewDoc(selected.html);
+  }
+
+  function clearSelection() {
+    selected = null;
+    $('lpTitle').textContent = '記事を選ぶと、ここに内容が表示されます';
+    $('lpThumb').hidden = true;
+    $('lpMeta').textContent = '';
+    ['lpOpen', 'lpDup', 'lpDelete'].forEach(b => $(b).disabled = true);
+    lpFrame.srcdoc = '';
+  }
+
+  function openList() {
+    if (location.protocol === 'file:') { alert('記事一覧は、社内サーバーのURLから開いたときだけ使えます。'); return; }
+    clearSelection();
+    $('listAuthor').textContent = (() => { try { return localStorage.getItem(AUTHOR_KEY) || '未設定'; } catch (e) { return '未設定'; } })();
+    listDialog.showModal();
+    loadList();
+    listQuery.focus();
+  }
+
+  listQuery.addEventListener('input', () => { clearTimeout(listTimer); listTimer = setTimeout(loadList, 250); });
+  listStatus.addEventListener('change', loadList);
+  listBody.addEventListener('click', (e) => { const tr = e.target.closest('tr'); if (tr) selectArticle(tr.dataset.id); });
+  listBody.addEventListener('dblclick', (e) => { const tr = e.target.closest('tr'); if (tr) openSelected(false); });
+
+  async function openSelected(asCopy) {
+    if (!selected) return;
+    if (!asCopy && selected.id === article.id && !isDirty()) { listDialog.close(); return; }
+    if (!okToDiscard(asCopy ? '複製して開く' : '別の記事を開く')) return;
+    loadIntoEditor(selected, asCopy);
+    listDialog.close();
+    toast(asCopy ? '複製しました (「サーバーに保存」で新しい記事になります)' : `「${selected.title}」を開きました`);
+  }
+  $('lpOpen').addEventListener('click', () => openSelected(false));
+  $('lpDup').addEventListener('click', () => openSelected(true));
+  $('lpDelete').addEventListener('click', async () => {
+    if (!selected) return;
+    if (!confirm(`「${selected.title}」をサーバーから削除しますか？`)) return;
+    try {
+      await api('/articles/' + selected.id, { method: 'DELETE' });
+      if (selected.id === article.id) { article = { id: null, updatedAt: null }; savedHash = null; saveMeta(); updateServerState(); }
+      toast('削除しました');
+      clearSelection();
+      loadList();
+    } catch (e) { alert(e.message); }
+  });
+  $('listAuthorChange').addEventListener('click', (e) => {
+    e.preventDefault();
+    $('listAuthor').textContent = getAuthor(true) || '未設定';
+  });
+  $('listClose').addEventListener('click', () => listDialog.close());
+  $('btnList').addEventListener('click', openList);
+
+  // ---------- デスクトップ版: 保存先 (このPC / 社内サーバー) ----------
+  let dcfg = desktop ? desktop.getConfig() : null;
+  const storeName = () => (dcfg && dcfg.mode === 'local' ? 'このPC' : 'サーバー');
+
+  function updateStoreLabels() {
+    btnServerSave.textContent = `${storeName()}に保存`;
+    btnServerSave.title = `${dcfg && dcfg.mode === 'local' ? 'このPCのフォルダ' : '社内サーバー'}に保存 (Ctrl+S)`;
+    if (!dcfg) return;
+    $('btnStorage').textContent = dcfg.mode === 'local' ? '保存先: このPC' : '保存先: 社内サーバー';
+    $('btnStorage').title = dcfg.mode === 'local' ? dcfg.dataDir : dcfg.serverUrl;
+    $('listStoreName').textContent = dcfg.mode === 'local' ? '(このPC)' : '(社内サーバー)';
+  }
+
+  function openStorageDialog() {
+    const d = $('storageDialog');
+    d.querySelector(`input[name="stMode"][value="${dcfg.mode}"]`).checked = true;
+    $('stServerUrl').value = dcfg.serverUrl;
+    $('stFolder').textContent = dcfg.dataDir;
+    $('stTestResult').textContent = '';
+    d.showModal();
+  }
+  if (desktop) {
+    $('btnStorage').hidden = false;
+    $('btnStorage').addEventListener('click', openStorageDialog);
+    $('stChoose').addEventListener('click', async () => { dcfg = await desktop.chooseFolder(); $('stFolder').textContent = dcfg.dataDir; updateStoreLabels(); });
+    $('stOpen').addEventListener('click', () => desktop.openFolder());
+    $('stTest').addEventListener('click', async () => {
+      $('stTestResult').textContent = '確認しています…';
+      $('stTestResult').className = 'status';
+      const r = await desktop.testServer($('stServerUrl').value.trim());
+      $('stTestResult').textContent = r.ok ? '接続できました' : '接続できません。URL とネットワークを確認してください';
+      $('stTestResult').className = 'status ' + (r.ok ? 'ok' : 'err');
+    });
+    $('stCancel').addEventListener('click', () => $('storageDialog').close());
+    $('stOk').addEventListener('click', async () => {
+      const mode = $('storageDialog').querySelector('input[name="stMode"]:checked').value;
+      const changed = mode !== dcfg.mode;
+      dcfg = await desktop.setConfig({ mode, serverUrl: $('stServerUrl').value.trim() });
+      $('storageDialog').close();
+      if (changed) {
+        // 保存先ごとに記事は別々。今の記事は、新しい保存先ではまだ保存されていない扱いにする
+        article = { id: null, updatedAt: null };
+        savedHash = null;
+        saveMeta();
+        toast(`保存先を「${dcfg.mode === 'local' ? 'このPC' : '社内サーバー'}」に切り替えました`);
+      }
+      updateStoreLabels();
+      updateServerState();
+    });
+    desktop.onOpenFile((f) => openHtmlText(f.name, f.text));
+    desktop.onMenu((cmd) => {
+      if (cmd === 'new') $('btnNew').click();
+      else if (cmd === 'open') openFilePicker();
+      else if (cmd === 'saveFile') saveFile();
+      else if (cmd === 'storage') openStorageDialog();
+    });
+    // デスクトップ版では、ダウンロード用のリンクやブラウザ向けの文言を出さない
+    $('dlDesktop').hidden = true;
+    $('wpRememberLabel').textContent = 'このPCに保存する (Windows の暗号化機能で保護されます)';
+  }
+  if (location.protocol === 'file:') $('dlDesktop').hidden = true;
+  updateStoreLabels();
+
+  // ---------- 表示モード ----------
+  const previewTitle = document.getElementById('previewTitle');
+  function setMode(m) {
+    syncFromVisual();
+    mode = m;
+    document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
+    document.body.className = 'mode-' + m;
+    previewTitle.textContent = m === 'visual'
+      ? 'ビジュアル編集 ― 画面に直接入力できます'
+      : 'プレビュー';
+    try { localStorage.setItem(MODE_KEY, m); } catch (e) {}
+    renderPreview();
+    if (cm) setTimeout(() => cm.refresh(), 0);
+  }
+  document.querySelectorAll('[data-mode]').forEach(btn =>
+    btn.addEventListener('click', () => setMode(btn.dataset.mode)));
+
+  // ---------- 挿入ボタン ----------
+  document.querySelectorAll('.snippets').forEach(el => el.addEventListener('click', (e) => {
+    const key = e.target.dataset && e.target.dataset.snip;
+    if (!key) return;
+    if (key === 'img') openImageDialog(null);
+    else if (key === 'video') openVideoDialog(null);
+    else if (key === 'codeblock') openCodeDialog(null);
+    else if (mode === 'visual') visualInsert(key);
+    else editor.insert(...SNIPPETS[key]);
+  }));
+
+  // ---------- ショートカット ----------
+  function onShortcut(e) {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const k = e.key.toLowerCase();
+    if (k === 's') { e.preventDefault(); saveToServer(); }
+    if (k === 'o') { e.preventDefault(); openFilePicker(); }
+  }
+  document.addEventListener('keydown', onShortcut);
+
+  // ---------- トースト ----------
+  const toastEl = document.getElementById('toast');
+  let toastTimer = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+
+  // ---------- 起動 ----------
+  let initial = null;
+  try { initial = localStorage.getItem(STORAGE_KEY); setFileName(localStorage.getItem(NAME_KEY)); } catch (e) {}
+  editor.set(initial !== null ? initial : SAMPLE);
+  try {
+    const meta = JSON.parse(localStorage.getItem(ARTICLE_KEY) || 'null');
+    if (meta) {
+      article = { id: meta.id || null, updatedAt: meta.updatedAt || null };
+      titleInput.value = meta.title || '';
+      if (STATUS_LABEL[meta.status]) statusSel.value = meta.status;
+      savedHash = meta.savedHash || null;
+      wpPost = meta.wpPost || null;
+      thumbnail = meta.thumbnail || null;
+    }
+  } catch (e) {}
+  updateThumbButton();
+  updateWpPostUi();
+  updateServerState();
+  let savedMode = null;
+  try { savedMode = localStorage.getItem(MODE_KEY); } catch (e) {}
+  setMode(['visual', 'editor', 'split', 'preview'].includes(savedMode) ? savedMode : 'split');
+  updateWpUi();
+  updateStats();
+  refreshTplFrame(); // 起動時にテンプレートの枠を最新にする (つながらなければ前回のまま)
+})();
+</script>
+</body>
+</html>

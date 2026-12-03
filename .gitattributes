@@ -1,0 +1,4 @@
+# 改行は LF に統一する (backup.sh などは Linux のコンテナで動くため、CRLF だと動かない)
+* text=auto eol=lf
+*.png binary
+*.zip binary
